@@ -69,6 +69,7 @@ struct Gaussian
 void check (bool ok, const juce::String& name, const juce::String& detail)
 {
     std::printf ("[%s] %-46s %s\n", ok ? "PASS" : "FAIL", name.toRawUTF8(), detail.toRawUTF8());
+    std::fflush (stdout); // so a crash shows which test it came after
 
     if (! ok)
         ++failures;

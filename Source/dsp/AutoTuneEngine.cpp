@@ -1843,8 +1843,8 @@ void AutoTuneEngine::writeGrain (int64_t now, double centre, double source, doub
 
 #if SNAPTUNE_DIAGNOSTICS
     // A head cut matters only if the part already played had real weight (beyond 2 % of the window),
-    // and wasn't simply from before the stream started.
-    if ((double) now > centre - halfLeft && centre - halfLeft >= 0.0 && window (((double) now - 1.0 - centre) / -halfLeft) > 0.02f)
+    // and wasn't simply from before the stream started. A centre already in the past was cut at full weight.
+    if ((double) now > centre - halfLeft && centre - halfLeft >= 0.0 && window (std::max (0.0, centre + 1.0 - (double) now) / halfLeft) > 0.02f)
         ++diagnostics.grainHeadCuts;
 #endif
 
