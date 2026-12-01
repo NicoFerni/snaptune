@@ -1825,8 +1825,10 @@ double AutoTuneEngine::meanSquare (double from, double to) const noexcept
 
 float AutoTuneEngine::window (double x) const noexcept
 {
-    if (x >= 1.0)
+    if (! (x < 1.0)) // also catches NaN
         return 0.0f;
+
+    x = std::max (0.0, x); // a negative x cast to size_t reads far out of the table on x64
 
     const double position = x * windowTableSize;
     const auto index = (size_t) position;
