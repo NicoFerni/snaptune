@@ -69,6 +69,7 @@ private:
     std::atomic<float>* vibratoAdd = nullptr;
     std::atomic<float>* vibratoRate = nullptr;
     std::atomic<float>* vibratoDelay = nullptr;
+    std::atomic<float>* fineTune = nullptr;
     std::atomic<int> latencyToReport { 0 };
     std::array<std::atomic<float>*, 12> notes {};
 
