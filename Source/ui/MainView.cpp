@@ -64,7 +64,7 @@ MainView::MainView (SnapTuneProcessor& p)
 
     presetBox.setTextWhenNothingSelected ("Choose a preset");
     presetBox.setTitle ("Presets");
-    presetBox.setTooltip ("Starting points for the correction knobs. Key, scale and voice are not changed.");
+    presetBox.setTooltip ("Starting points for the correction knobs. Key, scale, voice and Fine Tune are not changed.");
     presetBox.setHelpText (presetBox.getTooltip());
     presetBox.onChange = [this]
     {
