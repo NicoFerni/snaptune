@@ -19,7 +19,8 @@ namespace
         amountKnob,
         formantKnob,
         trackingKnob,
-        mixKnob
+        mixKnob,
+        fineTuneKnob
     };
 
     // Knob order in `vibratoKnobs` (the Vibrato page).
@@ -145,6 +146,8 @@ MainView::MainView (SnapTuneProcessor& p)
     addKnob (knobs, ids::formant, "Formant", true, 0.0, "Moves the character of the voice up (smaller) or down (bigger) without changing pitch. Studio mode only.");
     addKnob (knobs, ids::tracking, "Tracking", false, 50.0, "Higher treats breathy or noisy singing as pitched; lower is stricter.");
     addKnob (knobs, ids::mix, "Mix", false, 100.0, "Blend of the original and the tuned voice.");
+    addKnob (knobs, ids::fineTune, "Fine Tune", true, 0.0,
+             "Shifts every note by this many cents, for a beat or sample that isn't tuned to A = 440 Hz. 0 is standard tuning.");
 
     // The Vibrato page.
     keepVibratoButton.setTooltip ("Keeps the vibrato you sing, even at hard tune: the note's centre is corrected and your vibrato rides on top.");
@@ -270,7 +273,7 @@ void MainView::resized()
     controlTabs.setBounds (controlsPanel.getX() + 16, controlsPanel.getY() + 8, 260, 30);
     const auto content = controlsPanel.withTrimmedTop (32);
     auto cells = content.reduced (16, 0);
-    const int cellWidth = 125;
+    const int cellWidth = 110; // seven knobs on the Correction page
     auto knobBounds = [&content] (juce::Rectangle<int> cell) { return cell.withY (content.getY()).withHeight (content.getHeight()).withTrimmedTop (34).withTrimmedBottom (12).withSizeKeepingCentre (84, 92); };
 
     for (auto& knob : knobs)
@@ -282,11 +285,12 @@ void MainView::resized()
     // Vibrato page: the sung vibrato (keep it, and how deep), then the added one.
     auto vibratoCells = content.reduced (16, 0);
     keepVibratoButton.setBounds (vibratoCells.removeFromLeft (170).withY (content.getY() + 54).withHeight (30).withTrimmedLeft (14));
-    vibratoKnobs[depthKnob]->slider.setBounds (knobBounds (vibratoCells.removeFromLeft (cellWidth)));
+    const int vibratoCellWidth = 125;
+    vibratoKnobs[depthKnob]->slider.setBounds (knobBounds (vibratoCells.removeFromLeft (vibratoCellWidth)));
     vibratoDivider = vibratoCells.removeFromLeft (40).withY (content.getY() + 18).withHeight (content.getHeight() - 36);
 
     for (int i = addedKnob; i <= delayKnob; ++i)
-        vibratoKnobs[(size_t) i]->slider.setBounds (knobBounds (vibratoCells.removeFromLeft (cellWidth)));
+        vibratoKnobs[(size_t) i]->slider.setBounds (knobBounds (vibratoCells.removeFromLeft (vibratoCellWidth)));
 }
 
 void MainView::paint (juce::Graphics& g)

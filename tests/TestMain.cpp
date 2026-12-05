@@ -721,6 +721,27 @@ void testFormantsAndMidi (const juce::File& outDir)
     }
 }
 
+void testFineTune()
+{
+    // A beat tuned 30 cents sharp: the voice should snap to that grid, not to A = 440 Hz.
+    const double sampleRate = 48000.0;
+    const auto input = renderVoice (sampleRate, 2.0, [] (double t) { return t < 0.1 || t > 1.9 ? 0.0 : midiToHz (57.0); }); // A3 at A = 440
+
+    for (auto cents : { 30.0f, -40.0f })
+    {
+        SnapTuneProcessor processor;
+        auto* p = processor.apvts.getParameter (ids::fineTune);
+        p->setValueNotifyingHost (p->convertTo0to1 (cents));
+
+        auto settings = hardTune();
+        settings.referenceHz = processor.readSettings().referenceHz;
+        const auto output = runEngine (input, sampleRate, settings);
+        const auto errors = centsInRange (trackPitch (output, sampleRate), 0.4, 1.8, 57.0 + cents / 100.0);
+        check (! errors.empty() && std::abs (percentile (errors, 0.5)) < 3.0, "Fine Tune " + juce::String (cents, 0) + " ct moves the snap target",
+               "output median " + juce::String (percentile (errors, 0.5), 2) + " ct from A3 " + juce::String (cents, 0) + " ct (" + juce::String ((int) errors.size()) + " frames)");
+    }
+}
+
 void testTransparency()
 {
     const double sampleRate = 48000.0;
@@ -3186,6 +3207,7 @@ int main (int argc, char* argv[])
     testFastGlide (LatencyMode::studio);
     testFastGlide (LatencyMode::live);
     testFormantsAndMidi (outDir);
+    testFineTune();
     testTransparency();
     testLiveMode (outDir);
     testLowVoice();
