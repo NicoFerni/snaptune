@@ -382,7 +382,7 @@ export const guides: Guide[] = [
         paragraphs: [
           "Wrong notes: the key is wrong, or the scale has notes the melody avoids. Check the key, or switch off the notes you don’t want by clicking them in the plugin.",
           "A warble or flutter on held notes: the singer is between two notes of the scale. Sing closer to the note, raise Humanize a little, or switch off one of the two notes.",
-          "It doesn’t follow a low voice: set Voice to Low Male. If breaths and room echo make it jump, raise Tracking.",
+          "It doesn’t follow a low voice: set Voice to Low Male. If a breathy voice or room echo leaves notes uncorrected, raise Tracking.",
           "The robot sound is too much: raise Retune Speed to 20 to 50 ms and the glides come back.",
         ],
       },
@@ -403,8 +403,8 @@ export const guides: Guide[] = [
   {
     slug: "autotune-reaper",
     published: "2026-11-12",
-    updated: "2026-11-12",
-    title: "Free Autotune for Reaper: Install and Set Up SnapTune",
+    updated: "2026-12-06",
+    title: "Autotune in Reaper: a Free ReaTune Alternative (VST3, LV2)",
     description:
       "A free autotune plugin for Reaper on Mac, Windows and Linux: install SnapTune, find it in the FX browser, set hard tune or natural, and tune to MIDI notes.",
     keywords: ["autotune reaper free", "free autotune for reaper", "reaper pitch correction plugin", "reatune alternative", "reaper autotune vst3", "reaper linux autotune"],
@@ -424,7 +424,7 @@ export const guides: Guide[] = [
         steps: [
           "Set Key and Scale to the song.",
           "Pick Hard Tune for the robotic snap, Natural or Subtle Polish for a correction nobody hears.",
-          "For deep voices set Voice to Low Male; if breaths make it jump, raise Tracking.",
+          "For deep voices set Voice to Low Male; if a breathy voice leaves notes uncorrected, raise Tracking.",
         ],
       },
       {
@@ -500,14 +500,22 @@ export const guides: Guide[] = [
   {
     slug: "autotune-ableton",
     published: "2026-11-12",
-    updated: "2026-11-12",
-    title: "Free Autotune for Ableton Live: SnapTune (VST3 and AU)",
+    updated: "2026-12-06",
+    title: "Autotune in Ableton Live: Auto Shift vs Free SnapTune Plugin",
     description:
-      "A free autotune plugin for Ableton Live on Mac and Windows: install SnapTune, rescan, drop it on a vocal, set hard tune or natural, and tune to a MIDI track.",
-    keywords: ["autotune ableton free", "free autotune for ableton", "ableton live pitch correction plugin", "ableton autotune vst3", "how to autotune in ableton"],
+      "Live 12.1 has Auto Shift. SnapTune is a free autotune plugin for Ableton with 0 ms hard tune, presets and key detection, and it also works in Live 11. Setup inside.",
+    keywords: ["ableton autotune", "autotune plugin ableton", "auto shift ableton", "auto shift alternative", "autotune ableton free", "free autotune for ableton", "ableton live pitch correction plugin", "ableton autotune vst3", "how to autotune in ableton"],
     heading: "Free autotune in Ableton Live",
-    lead: "SnapTune is a free, open-source autotune plugin that loads in Ableton Live as a VST3 on Windows and Mac, and as an Audio Unit on a Mac. I test it in FL Studio and haven’t tried every version of Live yet; if something is off, tell me.",
+    lead: "Since Live 12.1, Ableton Live comes with its own pitch corrector, Auto Shift. SnapTune is a free, open-source autotune plugin you can use instead, or in Live 11 and earlier, which don’t have Auto Shift. It loads as a VST3 on Windows and Mac, and as an Audio Unit on a Mac. I test it in FL Studio and haven’t tried every version of Live yet; if something is off, tell me.",
     sections: [
+      {
+        heading: "Auto Shift or SnapTune?",
+        paragraphs: [
+          "Auto Shift is in every edition of Live 12.1 and later. It tracks a voice in real time, snaps it to a scale, and makes harmonies from a MIDI sidechain. If you’re on Live 12.1 or later, try it first: it costs nothing extra.",
+          "SnapTune is for when you want a vocal tuner built around the classic autotune controls: presets from Hard Tune to Natural, a Retune Speed knob that starts at 0 ms, Humanize, vibrato controls, a Formant knob, a Detect button that finds the key, and a 2.7 ms Live mode to record through. It’s free, it works in older versions of Live, and the same plugin opens in other DAWs.",
+        ],
+        sources: [{ name: "Ableton: Live 12.1 is out now", href: "https://www.ableton.com/en/blog/live-121-is-out-now/" }],
+      },
       {
         heading: "Install and find it",
         steps: [
@@ -521,7 +529,7 @@ export const guides: Guide[] = [
         steps: [
           "Set Key and Scale to the song.",
           "Pick Hard Tune for the robotic snap, Natural or Subtle Polish for a correction nobody hears.",
-          "For deep voices set Voice to Low Male; if breaths make it jump, raise Tracking.",
+          "For deep voices set Voice to Low Male; if a breathy voice leaves notes uncorrected, raise Tracking.",
         ],
       },
       {
@@ -538,7 +546,7 @@ export const guides: Guide[] = [
       },
     ],
     faqs: [
-      { q: "Does Ableton have its own autotune?", a: "Live doesn’t include a real-time vocal tuner like this one, which is why people add a plugin. SnapTune is free and open source." },
+      { q: "Does Ableton have its own autotune?", a: "Yes, since Live 12.1: Auto Shift, in every edition. Live 11 and earlier have none, so there you need a plugin like SnapTune." },
       { q: "SnapTune doesn’t appear in the browser.", a: "Check that the VST3 system folders (and Audio Units on a Mac) are on under Settings, Plug-Ins, then Rescan. Quit and reopen Live after an update." },
       trademark,
     ],
@@ -567,7 +575,7 @@ export const guides: Guide[] = [
         steps: [
           "Set Key and Scale to the song (GarageBand shows the project key in the LCD).",
           "Pick Hard Tune for the robotic snap, Natural or Subtle Polish for a correction nobody hears.",
-          "For deep voices set Voice to Low Male; if breaths make it jump, raise Tracking.",
+          "For deep voices set Voice to Low Male; if a breathy voice leaves notes uncorrected, raise Tracking.",
         ],
       },
       {
@@ -605,7 +613,7 @@ export const guides: Guide[] = [
         steps: [
           "Set Key and Scale to the song.",
           "Pick Hard Tune for the robotic snap, Natural or Subtle Polish for a correction nobody hears.",
-          "For deep voices set Voice to Low Male; if breaths make it jump, raise Tracking.",
+          "For deep voices set Voice to Low Male; if a breathy voice leaves notes uncorrected, raise Tracking.",
         ],
       },
       {
@@ -659,7 +667,7 @@ export const guides: Guide[] = [
         steps: [
           "Set Key and Scale to the song.",
           "Pick Hard Tune for the robotic snap, Natural or Subtle Polish for a correction nobody hears.",
-          "For deep voices set Voice to Low Male; if breaths make it jump, raise Tracking.",
+          "For deep voices set Voice to Low Male; if a breathy voice leaves notes uncorrected, raise Tracking.",
         ],
       },
       {
@@ -722,7 +730,7 @@ export const guides: Guide[] = [
         steps: [
           "Set Key and Scale to the song. If you don’t know the key, the Detect button suggests one from the singing.",
           "Pick Hard Tune for the robotic snap, Natural or Subtle Polish for a correction nobody hears.",
-          "For deep voices set Voice to Low Male; if breaths make it jump, raise Tracking.",
+          "For deep voices set Voice to Low Male; if a breathy voice leaves notes uncorrected, raise Tracking.",
         ],
       },
     ],
