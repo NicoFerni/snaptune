@@ -447,6 +447,57 @@ export const guides: Guide[] = [
     ],
   },
   {
+    slug: "autotune-obs",
+    published: "2026-12-06",
+    updated: "2026-12-06",
+    title: "Free Live Autotune for OBS and Wave Link: SnapTune Setup",
+    description:
+      "Free real-time autotune for streaming: load SnapTune in OBS Studio or Elgato Wave Link, use the 2.7 ms Live mode, and set hard tune or natural.",
+    keywords: ["obs autotune", "autotune for streaming", "live autotune obs", "free autotune obs", "wave link autotune", "real time autotune twitch", "vtuber autotune", "obs vst3 autotune"],
+    heading: "Free live autotune in OBS and Wave Link",
+    lead: "SnapTune is a free, open-source autotune plugin. Its Live mode corrects your voice with 2.7 ms of delay, so it stays in sync with your camera on stream. People already run it in OBS Studio and in Elgato Wave Link, and this page shows how to set it up in each. I test SnapTune in FL Studio and haven’t tried every streaming setup, so if something is off, tell me.",
+    sections: [
+      {
+        heading: "In OBS Studio",
+        paragraphs: [
+          "OBS Studio’s own VST filter loads only VST2 plugins, and SnapTune is a VST3. The free atkAudio plugin host adds VST3 to OBS. It needs OBS 31.1.0 or later, 64-bit.",
+        ],
+        steps: [
+          "Download SnapTune for your system and run the installer.",
+          "Install atkAudio and restart OBS.",
+          "In the Audio Mixer, open the mic’s Filters, add atkAudio Plugin Host and open its plugin settings.",
+          "Scan for VST3 plugins, pick SnapTune and load it.",
+        ],
+        sources: [{ name: "Elgato: how to use VST3 plugins in OBS Studio", href: "https://www.elgato.com/us/en/explorer/news/streaming/how-to-use-vst3-plugins-in-obs-studio/" }],
+      },
+      {
+        heading: "In Elgato Wave Link",
+        paragraphs: [
+          "Wave Link loads VST3 effects on Windows and Audio Unit effects on a Mac. The SnapTune installer puts the VST3 in C:\\Program Files\\Common Files\\VST3, where Wave Link looks.",
+        ],
+        steps: [
+          "Install SnapTune, then quit Wave Link completely and open it again so it scans the new plugin.",
+          "Open the effects of your mic’s input and add SnapTune.",
+        ],
+        sources: [{ name: "Elgato: Wave Link VST audio effect plugins", href: "https://help.elgato.com/hc/en-us/articles/4416028229773-Wave-Link-Troubleshooting-VST-Audio-Effect-Plugins" }],
+      },
+      {
+        heading: "Settings for streaming",
+        steps: [
+          "Switch SnapTune to Live. Studio mode delays the voice by 62 ms, which a DAW compensates but a stream doesn’t, so your lips would move before the sound.",
+          "Set Key and Scale to the song, or press Detect and sing for a few seconds.",
+          "Pick Hard Tune for the robotic snap, or Natural for a correction your viewers won’t notice.",
+          "For deep voices set Voice to Low Male. If a breathy voice or a noisy room leaves notes uncorrected, raise Tracking.",
+        ],
+      },
+    ],
+    faqs: [
+      { q: "Does it add delay to my stream?", a: "In Live mode, 2.7 ms: far below what anyone can see against the video. Studio mode adds 62 ms, so don’t use it on a live mic." },
+      { q: "Can I use it while talking, not singing?", a: "Yes, but speech glides between pitches, so Hard Tune makes it sound robotic. That’s the effect some streamers want. For talking, bypass the filter or set the Mix knob low." },
+      trademark,
+    ],
+  },
+  {
     slug: "autotune-ableton",
     published: "2026-11-12",
     updated: "2026-11-12",

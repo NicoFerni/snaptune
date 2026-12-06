@@ -30,6 +30,7 @@ const dawGuides = [
   ["Bitwig Studio", "autotune-bitwig"],
   ["Audacity", "autotune-audacity"],
   ["Linux", "autotune-linux"],
+  ["OBS and Wave Link", "autotune-obs"],
 ] as const;
 
 // The Spanish guide is this page in Spanish.

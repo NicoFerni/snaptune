@@ -27,6 +27,7 @@ const groups = [
     heading: "In your DAW",
     slugs: ["autotune-fl-studio", "autotune-logic-pro", "autotune-reaper", "autotune-ableton", "autotune-garageband", "autotune-bitwig", "autotune-audacity", "autotune-linux"],
   },
+  { heading: "On stream", slugs: ["autotune-obs"] },
   { heading: "En español", slugs: guidesIn("es").map((g) => g.slug) },
 ];
 

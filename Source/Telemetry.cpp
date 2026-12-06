@@ -68,6 +68,23 @@ namespace
 {
 constexpr auto endpoint = "https://getsnaptune.com/api/ping";
 
+// Some hosts (OBS, Elgato Wave Link) quit without deleting their plugins, so ~Telemetry never runs
+// and the session would be reported as unclean next time. A normal process exit or library unload
+// still runs static destructors; a crash or a killed process doesn't. So this deletes the marker
+// only when the process ended on purpose.
+struct ExitGuard
+{
+    juce::File marker;
+
+    ~ExitGuard()
+    {
+        if (marker != juce::File())
+            marker.deleteFile();
+    }
+};
+
+ExitGuard exitGuard;
+
 int currentProcessId()
 {
    #if JUCE_WINDOWS
@@ -162,6 +179,7 @@ void Telemetry::pluginCreated (juce::AudioProcessor::WrapperType wrapperType)
     const juce::var sessionVar (session.release());
     marker = dataDir.getChildFile ("session-" + juce::String (currentProcessId()) + ".json");
     marker.replaceWithText (juce::JSON::toString (sessionVar, true));
+    exitGuard.marker = marker;
 
     auto payload = std::make_unique<juce::DynamicObject>();
     payload->setProperty ("install", installId (dataDir));
