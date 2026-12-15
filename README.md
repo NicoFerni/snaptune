@@ -22,6 +22,7 @@ Try it in your browser at **[getsnaptune.com](https://getsnaptune.com)**.
 - **Studio and Live modes:** 62 ms formant-safe processing for mixing (compensated by the DAW), or 2.7 ms for hearing yourself tuned while recording. Switch any time; the DAW is told the new latency automatically
 - **Key and scale:** 13 scales, or click the note pills to build your own
 - **Detect the key:** don't know it? Click Detect and sing: after a few seconds SnapTune shows the scales that fit what it hears
+- **Any reference pitch:** A4 Tuning sets A from 425 to 455 Hz (432, 442 and so on) for beats and samples that aren't tuned to 440 Hz
 - **MIDI target notes:** play or draw a melody and the voice follows it
 - **See what it's doing:** a tuner gauge (where you sang vs. where it lands) and a piano-roll pitch graph
 - **Factory presets:** Hard Tune, Melodic Trap, Natural, Subtle Polish, Deep Robot, Bright Pop, Hard Tune Vibrato, Smooth Glide
@@ -128,6 +129,7 @@ number, add a **MIDI Out** channel on the same port, write the melody in its pia
 | Formant | Shifts the vocal character ±5 semitones without changing pitch (Studio only). |
 | Tracking | Higher treats breathy or noisy singing as pitched; lower is stricter. |
 | Mix | Dry/wet, latency-aligned. |
+| A4 Tuning | The pitch of A4 that every note is tuned against: 425–455 Hz in 0.5 Hz steps (about 2 cents each), 440 Hz by default. Presets leave it alone. |
 | Voice | Detection range: Soprano 110–1400 Hz, Alto/Tenor 75–1000 Hz, Low Male 65–600 Hz, Instrument 65–1600 Hz. |
 | Pitch graph | The note range stays still while you sing. Scroll or drag to move it (it then stays put); double-click to follow the singer again. |
 

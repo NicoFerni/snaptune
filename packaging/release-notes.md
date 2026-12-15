@@ -1,13 +1,10 @@
 Real-time pitch correction: VST3, Audio Unit and a standalone app for macOS (universal, Apple Silicon + Intel), VST3 and a standalone app for Windows (64-bit), and VST3, LV2 and a standalone app for Linux (64-bit).
 
-### What's new in 2.4
+### What's new in 2.5
 
-- **Detect the key:** a **Detect** button next to Key and Scale. Sing or play the vocal, and after a few seconds SnapTune suggests the three scales that fit best. One click sets them. While it listens, each note lights up with how long you've sung it.
-- **Cleaner hard tune:** a scoop into a note, a fall off its end or a slide no longer flashes a wrong semitone for a few milliseconds. Real note changes still land on time. In Studio mode this needs a short look-ahead, so its latency goes from 46 to 62 ms; your DAW compensates it automatically.
-- **Linux on ARM:** a new **SnapTune-…-Linux-arm64.tar.gz** for 64-bit ARM Linux machines and servers. SnapTune also runs on servers with no display; see the [server guide](https://github.com/NicoFerni/snaptune/blob/main/docs/server-rendering.md).
-- **Privacy:** the Windows installer now says what usage data SnapTune sends and has a box to turn it off. The full policy is at [getsnaptune.com/privacy](https://getsnaptune.com/privacy).
+- **Tune to any A:** a new **A4 Tuning** knob on the Correction page sets the pitch that every note is tuned against, from 425 to 455 Hz in half-hertz steps. Leave it at 440 Hz for standard tuning. If your beat or sample is tuned to 432 Hz, 442 Hz or anywhere in between, set the knob to match and the voice lands in tune with it. Double-click the knob to go back to 440 Hz.
 
-Sessions saved with earlier versions open as before. In Studio mode the processed vocal lines up as before, since your DAW compensates the new latency.
+Sessions saved with earlier versions open as before, at 440 Hz.
 
 ### Install on macOS
 
