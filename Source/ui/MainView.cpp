@@ -20,7 +20,7 @@ namespace
         formantKnob,
         trackingKnob,
         mixKnob,
-        fineTuneKnob
+        referenceKnob
     };
 
     // Knob order in `vibratoKnobs` (the Vibrato page).
@@ -64,7 +64,7 @@ MainView::MainView (SnapTuneProcessor& p)
 
     presetBox.setTextWhenNothingSelected ("Choose a preset");
     presetBox.setTitle ("Presets");
-    presetBox.setTooltip ("Starting points for the correction knobs. Key, scale, voice and Fine Tune are not changed.");
+    presetBox.setTooltip ("Starting points for the correction knobs. Key, scale, voice and A4 Tuning are not changed.");
     presetBox.setHelpText (presetBox.getTooltip());
     presetBox.onChange = [this]
     {
@@ -146,8 +146,9 @@ MainView::MainView (SnapTuneProcessor& p)
     addKnob (knobs, ids::formant, "Formant", true, 0.0, "Moves the character of the voice up (smaller) or down (bigger) without changing pitch. Studio mode only.");
     addKnob (knobs, ids::tracking, "Tracking", false, 50.0, "Higher treats breathy or noisy singing as pitched; lower is stricter.");
     addKnob (knobs, ids::mix, "Mix", false, 100.0, "Blend of the original and the tuned voice.");
-    addKnob (knobs, ids::fineTune, "Fine Tune", true, 0.0,
-             "Shifts every note by this many cents, for a beat or sample that isn't tuned to A = 440 Hz. 0 is standard tuning.");
+    addKnob (knobs, ids::referenceHz, "A4 Tuning", true, 440.0,
+             "The pitch of A4 every note is tuned against. 440 Hz is standard; set 432, 442 or whatever your beat or sample uses. "
+             "Each half hertz is about 2 cents. Double-click for 440.");
 
     // The Vibrato page.
     keepVibratoButton.setTooltip ("Keeps the vibrato you sing, even at hard tune: the note's centre is corrected and your vibrato rides on top.");

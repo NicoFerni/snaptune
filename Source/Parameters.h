@@ -26,8 +26,9 @@ inline constexpr const char* vibratoAdd = "vibratoAdd";
 inline constexpr const char* vibratoRate = "vibratoRate";
 inline constexpr const char* vibratoDelay = "vibratoDelay";
 
-// Added after 2.4 (version hint 3): moves the whole note grid off A4 = 440 Hz, for beats and samples that sit between notes.
-inline constexpr const char* fineTune = "fineTune";
+// Added after 2.4 (version hint 3): the pitch of A4 in Hz that the note grid is built on, for beats and samples
+// not tuned to 440 (432, 442, ...).
+inline constexpr const char* referenceHz = "referenceHz";
 
 inline juce::String note (int pitchClass) { return "note" + juce::String (pitchClass); }
 } // namespace snaptune::ids
@@ -106,11 +107,11 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
         AudioParameterFloatAttributes().withLabel ("ms").withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v)) + " ms"; })));
 
     layout.add (std::make_unique<AudioParameterFloat> (
-        ParameterID { ids::fineTune, 3 }, "Fine Tune", NormalisableRange<float> (-50.0f, 50.0f, 1.0f), 0.0f,
-        AudioParameterFloatAttributes().withLabel ("ct").withStringFromValueFunction ([] (float v, int)
+        ParameterID { ids::referenceHz, 3 }, "A4 Tuning", NormalisableRange<float> (425.0f, 455.0f, 0.5f), 440.0f,
+        AudioParameterFloatAttributes().withLabel ("Hz").withStringFromValueFunction ([] (float v, int)
                                                                                      {
-                                                                                         const int cents = roundToInt (v);
-                                                                                         return (cents > 0 ? "+" : "") + String (cents) + " ct";
+                                                                                         const int halves = roundToInt (v * 2.0f);
+                                                                                         return String (halves / 2) + (halves % 2 != 0 ? ".5" : "") + " Hz";
                                                                                      })));
 
     return layout;
