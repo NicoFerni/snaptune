@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { isAdmin } from "@/lib/admin-auth";
 import { addresses, downloadAttachment, markRead, readMessage, sendMail, trash } from "@/lib/mail";
 import { MAX_UPLOAD } from "@/lib/mail-limits";
+import { emailHtml, escapeHtml } from "@/lib/mail-template";
 
 // Server Actions take direct POSTs, so each checks the admin password itself instead of relying on proxy.ts.
 async function requireAdmin() {
@@ -12,10 +13,6 @@ async function requireAdmin() {
 }
 
 const field = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
-
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
 
 export type ComposeState = { error?: string };
 
@@ -34,7 +31,7 @@ export async function sendAction(_: ComposeState, form: FormData): Promise<Compo
   const files = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
   if (files.reduce((sum, f) => sum + f.size, 0) > MAX_UPLOAD) return { error: "Attachments are over 4 MB together. Send big files from Zoho." };
 
-  let html = `<div style="white-space:pre-wrap">${escapeHtml(text)}</div>`;
+  let quote: string | undefined;
   let replyTo: string | undefined;
 
   if (mode !== "new") {
@@ -42,11 +39,10 @@ export async function sendAction(_: ComposeState, form: FormData): Promise<Compo
     try {
       const original = await readMessage(field(form, "a"), field(form, "f"), field(form, "m"));
       const when = new Date(original.received).toLocaleString("en-GB", { timeZone: "America/Argentina/Buenos_Aires" });
-      const quote =
+      quote =
         mode === "forward"
           ? `<div>---------- Forwarded message ----------<br>From: ${escapeHtml(original.from)}<br>Date: ${when}<br>Subject: ${escapeHtml(original.subject)}<br>To: ${escapeHtml(original.to)}</div><br>${original.html}`
           : `<div>On ${when}, ${escapeHtml(original.from)} wrote:</div><blockquote style="margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex">${original.html}</blockquote>`;
-      html += `<br><br>${quote}`;
       if (mode !== "forward") replyTo = original.messageId;
       // A forward carries the original's attachments unless they were unticked.
       if (mode === "forward" && form.get("keepAttachments")) {
@@ -61,7 +57,7 @@ export async function sendAction(_: ComposeState, form: FormData): Promise<Compo
   }
 
   try {
-    await sendMail({ accountId, from, to, cc, subject, html, replyTo, files });
+    await sendMail({ accountId, from, to, cc, subject, html: emailHtml({ text, from, quote }), replyTo, files });
   } catch (e) {
     return { error: `Not sent. ${(e as Error).message}` };
   }
