@@ -74,9 +74,10 @@ export function ComposeForm({ defaults }: { defaults: ComposeDefaults }) {
         <button disabled={pending || tooBig} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink disabled:opacity-60">
           {pending ? "Sending…" : "Send"}
         </button>
-        {defaults.mode !== "new" && (
-          <span className="text-sm text-faint">{defaults.mode === "forward" ? "The original goes below your text." : "The original is quoted below your text."}</span>
-        )}
+        <span className="text-sm text-faint">
+          Your signature and the logo go below your text.
+          {defaults.mode === "forward" ? " The original goes after them." : defaults.mode !== "new" ? " The original is quoted after them." : ""}
+        </span>
       </div>
     </form>
   );
