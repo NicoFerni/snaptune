@@ -721,6 +721,28 @@ void testFormantsAndMidi (const juce::File& outDir)
     }
 }
 
+void testReferenceTuning()
+{
+    // A beat tuned to A4 = 432 or 450 Hz: the voice should snap to that grid, not to A4 = 440 Hz.
+    const double sampleRate = 48000.0;
+    const auto input = renderVoice (sampleRate, 2.0, [] (double t) { return t < 0.1 || t > 1.9 ? 0.0 : midiToHz (57.0); }); // A3 at A4 = 440
+
+    for (auto hz : { 432.0f, 450.0f })
+    {
+        SnapTuneProcessor processor;
+        auto* p = processor.apvts.getParameter (ids::referenceHz);
+        p->setValueNotifyingHost (p->convertTo0to1 (hz));
+
+        auto settings = hardTune();
+        settings.referenceHz = processor.readSettings().referenceHz;
+        const auto output = runEngine (input, sampleRate, settings);
+        const double target = 57.0 + 12.0 * std::log2 (hz / 440.0); // A3 on the new grid
+        const auto errors = centsInRange (trackPitch (output, sampleRate), 0.4, 1.8, target);
+        check (! errors.empty() && std::abs (percentile (errors, 0.5)) < 3.0, "A4 = " + juce::String (hz, 0) + " Hz moves the snap target",
+               "output median " + juce::String (percentile (errors, 0.5), 2) + " ct from A3 at A4 = " + juce::String (hz, 0) + " Hz (" + juce::String ((int) errors.size()) + " frames)");
+    }
+}
+
 void testTransparency()
 {
     const double sampleRate = 48000.0;
@@ -3186,6 +3208,7 @@ int main (int argc, char* argv[])
     testFastGlide (LatencyMode::studio);
     testFastGlide (LatencyMode::live);
     testFormantsAndMidi (outDir);
+    testReferenceTuning();
     testTransparency();
     testLiveMode (outDir);
     testLowVoice();

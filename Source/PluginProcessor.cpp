@@ -27,6 +27,7 @@ SnapTuneProcessor::SnapTuneProcessor()
     vibratoAdd = apvts.getRawParameterValue (ids::vibratoAdd);
     vibratoRate = apvts.getRawParameterValue (ids::vibratoRate);
     vibratoDelay = apvts.getRawParameterValue (ids::vibratoDelay);
+    referenceHz = apvts.getRawParameterValue (ids::referenceHz);
 
     for (int pc = 0; pc < 12; ++pc)
         notes[(size_t) pc] = apvts.getRawParameterValue (ids::note (pc));
@@ -78,6 +79,7 @@ EngineSettings SnapTuneProcessor::readSettings() const
     s.vibratoAddCents = vibratoAdd->load();
     s.vibratoRateHz = vibratoRate->load();
     s.vibratoDelayMs = vibratoDelay->load();
+    s.referenceHz = referenceHz->load();
 
     uint16_t custom = 0;
 
