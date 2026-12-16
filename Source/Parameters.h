@@ -26,6 +26,10 @@ inline constexpr const char* vibratoAdd = "vibratoAdd";
 inline constexpr const char* vibratoRate = "vibratoRate";
 inline constexpr const char* vibratoDelay = "vibratoDelay";
 
+// Added after 2.4 (version hint 3): the pitch of A4 in Hz that the note grid is built on, for beats and samples
+// not tuned to 440 (432, 442, ...).
+inline constexpr const char* referenceHz = "referenceHz";
+
 inline juce::String note (int pitchClass) { return "note" + juce::String (pitchClass); }
 } // namespace snaptune::ids
 
@@ -101,6 +105,14 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     layout.add (std::make_unique<AudioParameterFloat> (
         ParameterID { ids::vibratoDelay, 2 }, "Vibrato Delay", NormalisableRange<float> (0.0f, 1000.0f, 1.0f, 0.6f), 200.0f,
         AudioParameterFloatAttributes().withLabel ("ms").withStringFromValueFunction ([] (float v, int) { return String (roundToInt (v)) + " ms"; })));
+
+    layout.add (std::make_unique<AudioParameterFloat> (
+        ParameterID { ids::referenceHz, 3 }, "A4 Tuning", NormalisableRange<float> (425.0f, 455.0f, 0.5f), 440.0f,
+        AudioParameterFloatAttributes().withLabel ("Hz").withStringFromValueFunction ([] (float v, int)
+                                                                                     {
+                                                                                         const int halves = roundToInt (v * 2.0f);
+                                                                                         return String (halves / 2) + (halves % 2 != 0 ? ".5" : "") + " Hz";
+                                                                                     })));
 
     return layout;
 }

@@ -198,6 +198,10 @@ const faqs: { q: string; a: ReactNode; text?: string }[] = [
     a: "Yes. Turn on MIDI notes and send it a MIDI track: while a note is held, the voice is tuned to that note in any octave, and it goes back to the scale when you let go. In FL Studio, set the wrapper’s MIDI input port and add a MIDI Out channel on the same port.",
   },
   {
+    q: "Can it tune to 432 Hz?",
+    a: "Yes. The A4 Tuning knob on the Correction page sets the pitch that every note is tuned against, from 425 to 455 Hz in half-hertz steps. Set it to whatever your beat or sample uses, such as 432 or 442. Double-click it to go back to 440.",
+  },
+  {
     q: "Why does it sound robotic?",
     a: (
       <>
