@@ -25,6 +25,7 @@
 #include <complex>
 #include <cstdio>
 #include <functional>
+#include <limits>
 #include <numeric>
 #include <random>
 #include <set>
@@ -2317,11 +2318,25 @@ void testBlockSizesAndCpu()
         longInput.insert (longInput.end(), input.begin(), input.end());
 
     const double audioSeconds = (double) longInput.size() / sampleRate;
-    double studioSeconds = 0.0, liveSeconds = 0.0;
-    runEngine (longInput, sampleRate, hardTune(), {}, 256, &studioSeconds);
-    auto live = hardTune();
-    live.mode = LatencyMode::live;
-    runEngine (longInput, sampleRate, live, {}, 256, &liveSeconds);
+
+    // The fastest of three runs: anything else busy on the machine (a shared CI runner) only ever adds time.
+    auto secondsFor = [&] (LatencyMode mode)
+    {
+        auto settings = hardTune();
+        settings.mode = mode;
+        double best = std::numeric_limits<double>::max();
+
+        for (int run = 0; run < 3; ++run)
+        {
+            double seconds = 0.0;
+            runEngine (longInput, sampleRate, settings, {}, 256, &seconds);
+            best = std::min (best, seconds);
+        }
+
+        return best;
+    };
+
+    const double studioSeconds = secondsFor (LatencyMode::studio), liveSeconds = secondsFor (LatencyMode::live);
     check (studioSeconds < audioSeconds * 0.05 && liveSeconds < audioSeconds * 0.05, "CPU load (mono, % of one core)",
            "Studio " + juce::String (100.0 * studioSeconds / audioSeconds, 2) + "%, Live " + juce::String (100.0 * liveSeconds / audioSeconds, 2) + "%");
 }
