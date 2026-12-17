@@ -124,7 +124,8 @@ MainView::MainView (SnapTuneProcessor& p)
     retuneKnob.getProperties().set ("startLabel", "Fast");
     retuneKnob.getProperties().set ("endLabel", "Slow");
     setUpKnob (retuneKnob, "Retune Speed", ids::retune, retuneAttachment, 20.0,
-               "How fast the voice is pulled onto the note. 0 ms is the hard, robotic snap; slower keeps slides and vibrato.");
+               "How fast the voice is pulled onto the note. 0 ms is the hard, robotic snap; slower keeps slides and vibrato. "
+               "Double-click any knob to type its value; Alt+click resets it.");
 
     // Pitch graph.
     graph.setFramesPerSecond (audioProcessor.engine.getFramesPerSecond());
@@ -148,7 +149,7 @@ MainView::MainView (SnapTuneProcessor& p)
     addKnob (knobs, ids::mix, "Mix", false, 100.0, "Blend of the original and the tuned voice.");
     addKnob (knobs, ids::referenceHz, "A4 Tuning", true, 440.0,
              "The pitch of A4 every note is tuned against. 440 Hz is standard; set 432, 442 or whatever your beat or sample uses. "
-             "Each half hertz is about 2 cents. Double-click for 440.");
+             "Each half hertz is about 2 cents. Double-click to type a value; Alt+click for 440.");
 
     // The Vibrato page.
     keepVibratoButton.setTooltip ("Keeps the vibrato you sing, even at hard tune: the note's centre is corrected and your vibrato rides on top.");
@@ -462,6 +463,60 @@ void MainView::pillClicked()
     }
 
     refreshPill();
+}
+
+MainView::FocusSlider::FocusSlider()
+{
+    valueField.onEditorShow = [this]
+    {
+        auto& editor = *valueField.getCurrentTextEditor();
+        editor.setJustification (juce::Justification::centred);
+        editor.setBorder ({});
+        editor.setIndents (0, 0);
+        editor.setCaretPosition (0); // so that selecting it all leaves the caret after the number, not on it
+        editor.setHighlightedRegion ({ 0, editor.getTotalNumChars() });
+    };
+    valueField.onEditorHide = [this] { valueField.setVisible (false); }; // hands the keyboard back to the knob
+    valueField.onTextChange = [this] { applyTyped (valueField.getText()); };
+    valueField.setEditable (true); // Tab leaves it for the next control
+    addChildComponent (valueField);
+}
+
+void MainView::FocusSlider::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    // With Alt held, both clicks have already reset the knob.
+    if (! isEnabled() || e.mods.isAltDown())
+        return;
+
+    valueField.setFont (knobValueFont (*this));
+    valueField.setBounds (knobValueArea (*this).toNearestInt());
+    valueField.setText (getTextFromValue (getValue()), juce::dontSendNotification);
+    valueField.setVisible (true);
+    valueField.showEditor();
+}
+
+void MainView::FocusSlider::visibilityChanged()
+{
+    if (! isVisible())
+        valueField.hideEditor (false);
+}
+
+void MainView::FocusSlider::applyTyped (const juce::String& typed)
+{
+    // The parameter's parser reads anything that isn't a number as 0, so only numbers get that far. A word
+    // counts when it's the one the knob shows at its minimum: Hard, Auto or Off.
+    static const juce::StringArray beforeDigits { "", "+", "-", ".", "+.", "-." };
+    const auto text = typed.trim().replaceCharacter (',', '.');
+    const auto start = text.initialSectionContainingOnly ("+-.");
+    double value = getMinimum();
+
+    if (beforeDigits.contains (start) && juce::CharacterFunctions::isDigit (text[start.length()]))
+        value = getValueFromText (text);
+    else if (! text.equalsIgnoreCase (getTextFromValue (value)))
+        return;
+
+    const ScopedDragNotification gesture (*this); // so the host records it as automation
+    setValue (value, juce::sendNotificationSync);
 }
 
 void MainView::LitButton::paintButton (juce::Graphics& g, bool highlighted, bool down)

@@ -225,6 +225,8 @@ void AutoTuneEngine::reset()
     std::fill (detectionRing.begin(), detectionRing.end(), 0.0f);
     std::fill (peakRing.begin(), peakRing.end(), 0.0f);
     writePos = 0;
+    heldChanges[0] = { 0, heldMaskForUi.load (std::memory_order_relaxed) }; // notes stay held through a reset
+    heldChangeCount = 1;
 
     hpLastIn = hpLastOut = lpState = 0.0f;
     recentCount = 0;
@@ -354,8 +356,26 @@ void AutoTuneEngine::updateHeldMask() noexcept
         if (heldNotes[(size_t) note] > 0)
             mask = (uint16_t) (mask | (1u << pitchClass (note)));
 
-    heldMask = mask;
     heldMaskForUi.store (mask, std::memory_order_relaxed);
+
+    // The notes of a chord, or a note ending as the next one starts, are one change.
+    auto& newest = heldChanges[(size_t) ((heldChangeCount - 1) & heldChangeMask)];
+
+    if (newest.position == writePos)
+        newest.mask = mask;
+    else if (newest.mask != mask)
+        heldChanges[(size_t) (heldChangeCount++ & heldChangeMask)] = { writePos, mask };
+}
+
+uint16_t AutoTuneEngine::heldMaskAt (double time) const noexcept
+{
+    const int64_t oldest = std::max<int64_t> (0, heldChangeCount - 1 - heldChangeMask);
+    int64_t i = heldChangeCount - 1;
+
+    while (i > oldest && (double) heldChanges[(size_t) (i & heldChangeMask)].position > time)
+        --i;
+
+    return heldChanges[(size_t) (i & heldChangeMask)].mask;
 }
 
 //==============================================================================
@@ -987,10 +1007,15 @@ void AutoTuneEngine::updateCorrection (int64_t index)
     {
         const auto inputNote = (float) (69.0 + 12.0 * std::log2 (sampleRate / period / settings.referenceHz));
 
-        uint16_t mask = pitchClassMask (settings.key, settings.scale, settings.customMask);
+        // Live plays audio newer than the estimate it corrects it with, so there the notes held now apply.
+        const uint16_t scaleMask = pitchClassMask (settings.key, settings.scale, settings.customMask);
+        auto maskAt = [&] (double time)
+        {
+            const uint16_t held = settings.midiTargets ? heldMaskAt (activeMode == LatencyMode::live ? (double) writePos : time) : (uint16_t) 0;
+            return held != 0 ? held : scaleMask;
+        };
 
-        if (settings.midiTargets && heldMask != 0)
-            mask = heldMask;
+        const uint16_t mask = maskAt (entry.time);
 
         // A note resuming after a short dropout at the pitch it had keeps its vibrato history.
         if (! wasVoiced && ! (currentTarget >= 0 && std::abs (inputNote - lastInputNote) <= 0.15f))
@@ -1052,7 +1077,7 @@ void AutoTuneEngine::updateCorrection (int64_t index)
                     return -1;
 
                 const auto note = (float) (69.0 + 12.0 * std::log2 (sampleRate / e.period / settings.referenceHz));
-                return chooseTargetNote (note, mask, held, noteHysteresis);
+                return chooseTargetNote (note, maskAt (e.time), held, noteHysteresis);
             };
 
             int64_t j = index + 1;
@@ -1169,6 +1194,34 @@ void AutoTuneEngine::updateCorrection (int64_t index)
 
         currentTarget = target;
         noteCorrection += alpha * (wanted - noteCorrection);
+
+        // What built up while the voice was away from the note (a dip at a consonant, the move from the
+        // last note) mustn't carry it past the note once it comes back on its own: the in-note correction
+        // stays between none and the one wanted. Not under a vibrato: its swings pass the note on every
+        // cycle, and cutting the correction there would flatten it and leave its centre off the note.
+        if (! vibrato.locked)
+        {
+            const float excess = noteCorrection - juce::jlimit (std::min (0.0f, wanted), std::max (0.0f, wanted), noteCorrection);
+            noteCorrection -= excess;
+
+            if (vibrato.released)
+            {
+                // The limit starts to apply again here, so the output settles into it.
+                settle.offset += excess;
+                discontinuity = true;
+            }
+            else if (excess * glide.offset < 0.0f)
+            {
+                // A glide pulling the other way was cancelling the excess: take as much off it, or it
+                // would hold the output back behind the voice. (Not a change in the input-driven part,
+                // so Live doesn't extrapolate it.)
+                const float cancelled = std::min (1.0f, std::abs (excess / glide.offset));
+                drivenCorrection += cancelled * glide.offset;
+                glide.offset *= 1.0f - cancelled;
+                glide.velocity *= 1.0f - cancelled;
+            }
+        }
+
         keptVibrato = keep ? (depth - 1.0f) * vibrato.vibrato : 0.0f;
 
         // Added vibrato: fades in over 150 ms once the note has been held for the delay, out over 50 ms

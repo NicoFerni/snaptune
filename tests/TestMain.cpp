@@ -1911,6 +1911,198 @@ void testTransitionsDontOvershoot()
            "worst excursion past A3/C4 " + juce::String (100.0 * worst, 1) + " ct" + (worstCase.isEmpty() ? juce::String() : " (" + worstCase + ")"));
 }
 
+/** A MIDI target note starting (and the one before it ending) at a time in the song. */
+struct MidiNote
+{
+    double time;
+    int note;
+};
+
+/** Like runEngine in MIDI target mode, with the notes changing at their exact samples as in a DAW. */
+std::vector<float> runWithMidi (const std::vector<float>& in, double sampleRate, EngineSettings settings, const std::vector<MidiNote>& notes, int blockSize = 256,
+                                std::vector<PitchFrame>* frames = nullptr)
+{
+    settings.midiTargets = true;
+    AutoTuneEngine engine;
+    engine.setSettings (settings);
+    engine.prepare (sampleRate, 1);
+
+    const int latency = engine.getLatencySamples();
+    std::vector<float> buffer (in);
+    buffer.resize (in.size() + (size_t) latency, 0.0f);
+    size_t next = 0;
+
+    for (size_t pos = 0; pos < buffer.size();)
+    {
+        auto eventAt = [&] { return next < notes.size() ? (size_t) std::lround (notes[next].time * sampleRate) : buffer.size(); };
+
+        for (; eventAt() <= pos && next < notes.size(); ++next)
+        {
+            engine.allNotesOff();
+            engine.noteOn (notes[next].note);
+        }
+
+        const size_t end = std::min ({ buffer.size(), eventAt(), (pos / (size_t) blockSize + 1) * (size_t) blockSize });
+        float* channel = buffer.data() + pos;
+        engine.process (&channel, 1, 0, (int) (end - pos));
+        pos = end;
+
+        if (frames != nullptr)
+        {
+            PitchFrame chunk[256];
+
+            for (int count; (count = engine.popFrames (chunk, 256)) > 0;)
+                frames->insert (frames->end(), chunk, chunk + count);
+        }
+    }
+
+    nonFiniteSamples += std::count_if (buffer.begin(), buffer.end(), [] (float x) { return ! std::isfinite (x); });
+    return { buffer.begin() + latency, buffer.end() };
+}
+
+double smoothStep (double x)
+{
+    x = juce::jlimit (0.0, 1.0, x);
+    return x * x * (3.0 - 2.0 * x);
+}
+
+void testCorrectionNeverPassesTheNote()
+{
+    // A voice guided by MIDI dips a semitone and a half at a consonant and comes back on its own, or
+    // moves from G#3 to A3. The correction that built up on the way mustn't carry it past the note.
+    const double sampleRate = 48000.0;
+
+    auto dip = [] (double depth, double silence)
+    {
+        return [=] (double t)
+        {
+            if (t < 0.1 || t > 1.8 || (t > 1.0 && t < 1.0 + silence))
+                return 0.0;
+
+            const double down = t <= 1.0 ? smoothStep ((t - 0.96) / 0.04) : 1.0 - smoothStep ((t - 1.0 - silence) / 0.06);
+            return midiToHz (56.0 - depth * down);
+        };
+    };
+
+    struct Case
+    {
+        const char* name;
+        std::function<double (double)> voice;
+        std::vector<MidiNote> notes;
+        double direction; // +1: the voice arrives at the last note from below
+    };
+
+    const std::vector<Case> cases {
+        { "dip", dip (1.5, 0.0), { { 0.0, 56 } }, 1.0 },
+        { "dip with a 90 ms silence", dip (1.5, 0.09), { { 0.0, 56 } }, 1.0 },
+        { "bump", dip (-1.5, 0.0), { { 0.0, 56 } }, -1.0 },
+        { "G#3 to A3", [] (double t) { return t < 0.1 || t > 1.8 ? 0.0 : midiToHz (56.0 + smoothStep ((t - 1.0) / 0.04)); }, { { 0.0, 56 }, { 1.0, 57 } }, 1.0 },
+        { "A3 to G#3", [] (double t) { return t < 0.1 || t > 1.8 ? 0.0 : midiToHz (57.0 - smoothStep ((t - 1.0) / 0.04)); }, { { 0.0, 57 }, { 1.0, 56 } }, -1.0 },
+    };
+
+    for (auto mode : { LatencyMode::studio, LatencyMode::live })
+    {
+        double worst = -1.0e9, worstDisplayed = -1.0e9;
+        juce::String worstCase;
+
+        for (const auto& c : cases)
+        {
+            const auto input = renderVoice (sampleRate, 1.9, c.voice);
+
+            for (float retune : { 0.0f, 20.0f, 50.0f, 100.0f, 200.0f })
+            {
+                auto settings = hardTune();
+                settings.mode = mode;
+                settings.retuneMs = retune;
+                std::vector<PitchFrame> frames;
+                const auto output = runWithMidi (input, sampleRate, settings, c.notes, 256, &frames);
+
+                for (size_t i = 0; i < frames.size(); ++i)
+                    if (const double t = frameTime (i, sampleRate); frames[i].voiced && frames[i].targetNote == c.notes.back().note && t > 1.0 && t < 1.6)
+                        worstDisplayed = std::max (worstDisplayed, 100.0 * c.direction * ((double) frames[i].outputNote - c.notes.back().note));
+
+                for (const auto& p : trackPitch (output, sampleRate, 125.0, 1300.0, 0.012, 0.002))
+                {
+                    const double past = 100.0 * c.direction * (hzToMidi (p.hz) - c.notes.back().note);
+
+                    if (p.time > 1.0 && p.time < 1.6 && past > worst)
+                    {
+                        worst = past;
+                        worstCase = juce::String (c.name) + ", retune " + juce::String (retune, 0) + " ms";
+                    }
+                }
+            }
+        }
+
+        // Measured on the audio, even hard tune passes by ~8 ct while the voice moves this fast, and by more
+        // in Live, which plays audio a few ms newer than its estimate. The pitch aimed at has no such margin.
+        const bool live = mode == LatencyMode::live;
+        check (worstDisplayed < 1.0 && worst < (live ? 25.0 : 12.0), juce::String ("Correction never passes the note") + (live ? " [Live]" : " [Studio]"),
+               "furthest past it: audio " + juce::String (worst, 1) + " ct (" + worstCase + "), pitch aimed at " + juce::String (worstDisplayed, 1) + " ct");
+    }
+}
+
+void testSlowRetuneKeepsTheVibratoCentred()
+{
+    // A vibrato that swings across the note, sung 30 cents flat: each upswing passes the note, as it
+    // should. Slow retune has to keep its width and still bring its centre onto the note.
+    const double sampleRate = 48000.0;
+    const auto input = renderVoice (sampleRate, 3.0, [] (double t)
+                                    { return t < 0.1 || t > 2.9 ? 0.0 : midiToHz (55.7 + 0.5 * std::sin (juce::MathConstants<double>::twoPi * 5.5 * t)); });
+    const double inputDepth = stddev (outputCents (input, sampleRate, 0.8, 2.8, 56.0));
+
+    for (auto mode : { LatencyMode::studio, LatencyMode::live })
+    {
+        auto settings = hardTune();
+        settings.mode = mode;
+        settings.retuneMs = 200.0f;
+        const auto cents = outputCents (runWithMidi (input, sampleRate, settings, { { 0.0, 56 } }), sampleRate, 0.8, 2.8, 56.0);
+        check (std::abs (mean (cents)) < 4.0 && stddev (cents) > 0.8 * inputDepth,
+               juce::String ("Slow retune keeps a vibrato, centred") + (mode == LatencyMode::live ? " [Live]" : " [Studio]"),
+               "centre -30 -> " + juce::String (mean (cents), 1) + " ct; width (std) " + juce::String (inputDepth, 1) + " -> " + juce::String (stddev (cents), 1) + " ct");
+    }
+}
+
+void testMidiNotesArriveOnTime()
+{
+    // The voice moves from G#3 to A3 exactly where the MIDI note does. At hard tune the output should
+    // change note there too. Taken early, the new note pulls up the end of the old one.
+    const double sampleRate = 48000.0, change = 1.0;
+    const auto input = renderVoice (sampleRate, 1.9, [=] (double t) { return t < 0.1 || t > 1.8 ? 0.0 : midiToHz (t < change ? 56.0 : 57.0); });
+
+    for (auto mode : { LatencyMode::studio, LatencyMode::live })
+    {
+        const bool live = mode == LatencyMode::live;
+        double earliest = 1.0e9, latest = -1.0e9, worstBefore = 0.0;
+
+        for (int blockSize : { 64, 512, 2048 })
+        {
+            auto settings = hardTune();
+            settings.mode = mode;
+            const auto output = runWithMidi (input, sampleRate, settings, { { 0.0, 56 }, { change, 57 } }, blockSize);
+            double crossed = 1.0e9;
+
+            for (const auto& p : trackPitch (output, sampleRate, 150.0, 1300.0, 0.006, 0.001))
+            {
+                const double note = hzToMidi (p.hz);
+
+                if (p.time > 0.8 && p.time < change - 0.008)
+                    worstBefore = std::max (worstBefore, 100.0 * std::abs (note - 56.0));
+
+                if (p.time > 0.8 && note > 56.5)
+                    crossed = std::min (crossed, 1000.0 * (p.time - change));
+            }
+
+            earliest = std::min (earliest, crossed);
+            latest = std::max (latest, crossed);
+        }
+
+        check (earliest > -8.0 && latest < 12.0 && worstBefore < 10.0, juce::String ("MIDI notes arrive on time") + (live ? " [Live]" : " [Studio]"),
+               "output changes note " + juce::String (earliest, 1) + " to " + juce::String (latest, 1) + " ms from the MIDI note; before it, off by up to "
+                   + juce::String (worstBefore, 1) + " ct");
+    }
+}
+
 void testVibratoIntoNoteChange()
 {
     // A note with vibrato that glides on to the next note: the vibrato tracker lets go as the voice
@@ -2515,6 +2707,209 @@ void testCompareButton()
     SnapTuneProcessor reopened;
     reopened.setStateInformation (state.getData(), (int) state.getSize());
     check (! reopened.compareOriginal.load(), "Compare isn't saved with the session", "a reopened session is tuned");
+}
+
+/** Finds a child of a component, however deep: the first of its type that passes the test. */
+template <typename T>
+T* findChild (juce::Component& parent, const std::function<bool (T&)>& matches)
+{
+    for (auto* child : parent.getChildren())
+    {
+        if (auto* found = dynamic_cast<T*> (child); found != nullptr && matches (*found))
+            return found;
+
+        if (auto* found = findChild<T> (*child, matches))
+            return found;
+    }
+
+    return nullptr;
+}
+
+void testTypingValues()
+{
+    // Double-click a knob to type its value, in the real window (not on screen, so this runs anywhere).
+    SnapTuneProcessor processor;
+    processor.setPlayConfigDetails (2, 2, 48000.0, 512);
+    processor.prepareToPlay (48000.0, 512);
+    const std::unique_ptr<juce::AudioProcessorEditor> window (processor.createEditor());
+
+    auto knob = [&] (const char* title) -> juce::Slider&
+    { return *findChild<juce::Slider> (*window, [title] (juce::Slider& s) { return s.getTitle() == title; }); };
+    auto field = [] (juce::Slider& slider) { return findChild<juce::TextEditor> (slider, [] (juce::TextEditor& t) { return t.isVisible(); }); };
+    auto plain = [&] (const char* id) { return processor.apvts.getRawParameterValue (id)->load(); };
+    auto setPlain = [&] (const char* id, float value)
+    {
+        auto* p = processor.apvts.getParameter (id);
+        p->setValueNotifyingHost (p->convertTo0to1 (value));
+    };
+
+    auto click = [] (juce::Slider& slider, int times, juce::ModifierKeys keys = {})
+    {
+        const auto centre = slider.getLocalBounds().getCentre().toFloat();
+        const auto now = juce::Time::getCurrentTime();
+
+        for (int i = 1; i <= times; ++i)
+        {
+            const juce::MouseEvent e (juce::Desktop::getInstance().getMainMouseSource(), centre, keys.withFlags (juce::ModifierKeys::leftButtonModifier),
+                                      0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &slider, &slider, now, centre, now, i, false);
+            slider.mouseDown (e);
+            slider.mouseUp (e);
+
+            if (i == 2)
+                slider.mouseDoubleClick (e);
+        }
+    };
+
+    // Enter, Esc and a lost focus reach the field as messages: let them through until it closes.
+    auto closes = [&] (juce::Slider& slider)
+    {
+        for (int i = 0; i < 100 && field (slider) != nullptr; ++i)
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (10);
+
+        return field (slider) == nullptr;
+    };
+
+    const juce::KeyPress enter (juce::KeyPress::returnKey), escape (juce::KeyPress::escapeKey);
+    bool closed = true;
+
+    // Opens the field, types (nothing, if there's no text) and presses a key; returns the value after it.
+    auto type = [&] (const char* title, const char* id, const char* text, const juce::KeyPress& key)
+    {
+        auto& slider = knob (title);
+        click (slider, 2);
+        auto* editor = field (slider);
+
+        if (editor == nullptr)
+        {
+            closed = false;
+            return -1000.0f;
+        }
+
+        // Without a change message: the field takes one as "done" when it has no keyboard focus, and off
+        // screen nothing has.
+        if (text != nullptr)
+            editor->setText (text, false);
+
+        editor->keyPressed (key);
+        closed = closes (slider) && closed;
+        return plain (id);
+    };
+
+    auto isNear = [] (float value, float expected) { return std::abs (value - expected) < 0.001f; };
+    auto list = [] (std::initializer_list<float> values)
+    {
+        juce::StringArray text;
+
+        for (auto v : values)
+            text.add (juce::String (v, 2));
+
+        return text.joinIntoString (", ");
+    };
+
+    {
+        const float ms = type ("Retune Speed", ids::retune, "35 ms", enter), hard = type ("Retune Speed", ids::retune, "Hard", enter);
+        setPlain (ids::transition, 120.0f);
+        setPlain (ids::vibratoAdd, 30.0f);
+        const float automatic = type ("Transition", ids::transition, " auto ", enter), off = type ("Add vibrato", ids::vibratoAdd, "Off", enter);
+        const float up = type ("Formant", ids::formant, "+1.5 st", enter), comma = type ("Formant", ids::formant, "1,5", enter),
+                    down = type ("Formant", ids::formant, "-.5", enter);
+        check (closed && isNear (ms, 35.0f) && isNear (hard, 0.0f) && isNear (automatic, 0.0f) && isNear (off, 0.0f) && isNear (up, 1.5f) && isNear (comma, 1.5f) && isNear (down, -0.5f),
+               "Typed values: numbers, units and words", "35 ms, Hard, auto, Off, +1.5 st, 1,5 and -.5 gave " + list ({ ms, hard, automatic, off, up, comma, down }));
+    }
+
+    {
+        const float high = type ("Retune Speed", ids::retune, "9999", enter), low = type ("A4 Tuning", ids::referenceHz, "12", enter);
+        check (closed && isNear (high, 400.0f) && isNear (low, 425.0f), "Typed values: out of range clamps", "9999 ms and 12 Hz gave " + list ({ high, low }));
+    }
+
+    {
+        // The display rounds 20.3 ms to "20 ms": looking at it must not make it 20.
+        setPlain (ids::retune, 20.3f);
+        setPlain (ids::humanize, 40.0f);
+        juce::Array<float> kept;
+
+        for (auto* text : { "abc", "", "x5", "--5", "Auto" })
+            kept.add (type ("Retune Speed", ids::retune, text, enter));
+
+        kept.add (type ("Retune Speed", ids::retune, nullptr, enter));
+        kept.add (type ("Retune Speed", ids::retune, "50", escape));
+        const float humanize = type ("Humanize", ids::humanize, "Off", enter);
+        const bool same = std::all_of (kept.begin(), kept.end(), [&] (float v) { return isNear (v, 20.3f); });
+        check (closed && same && isNear (humanize, 40.0f), "Typed values: nonsense, no change and Esc keep it",
+               "20.3 ms stayed " + list ({ kept[0], kept[1], kept[2], kept[3], kept[4] }) + "; unedited " + list ({ kept[5] }) + "; Esc " + list ({ kept[6] }));
+    }
+
+    {
+        // Clicking outside, moving the focus elsewhere, pressing on the knob or hiding it: all apply and close.
+        auto& retune = knob ("Retune Speed");
+        auto open = [&] (const char* text)
+        {
+            click (retune, 2);
+            field (retune)->setText (text, false);
+        };
+
+        open ("60");
+        juce::Component::getCurrentlyModalComponent()->inputAttemptWhenModal(); // what a click outside does
+        bool allClosed = closes (retune);
+        const float outside = plain (ids::retune);
+        open ("70");
+        field (retune)->focusLost (juce::Component::focusChangedByTabKey);
+        allClosed = closes (retune) && allClosed;
+        const float focus = plain (ids::retune);
+        open ("80");
+        click (retune, 1);
+        allClosed = field (retune) == nullptr && allClosed;
+        const float pressed = plain (ids::retune);
+        open ("90");
+        retune.setVisible (false);
+        allClosed = field (retune) == nullptr && allClosed;
+        retune.setVisible (true);
+        const float hidden = plain (ids::retune);
+        check (allClosed && isNear (outside, 60.0f) && isNear (focus, 70.0f) && isNear (pressed, 80.0f) && isNear (hidden, 90.0f), "Typed values: leaving the field applies",
+               "click outside, focus lost, knob pressed, knob hidden: " + list ({ outside, focus, pressed, hidden }));
+    }
+
+    {
+        // One begin and one end around the change, so the host can write it as automation.
+        struct Gestures final : public juce::AudioProcessorParameter::Listener
+        {
+            void parameterValueChanged (int, float) override { log << "v"; }
+            void parameterGestureChanged (int, bool starting) override { log << (starting ? "(" : ")"); }
+            juce::String log;
+        } gestures;
+
+        auto& retune = knob ("Retune Speed");
+        click (retune, 2);
+        processor.apvts.getParameter (ids::retune)->addListener (&gestures);
+        field (retune)->setText ("35", false);
+        field (retune)->keyPressed (enter);
+        const bool done = closes (retune);
+        processor.apvts.getParameter (ids::retune)->removeListener (&gestures);
+        check (done && gestures.log == "(v)", "Typed values: one gesture for the host", "begin, value, end: " + gestures.log);
+    }
+
+    {
+        // Alt+click resets, once or twice, without opening the field; nor does it open on a disabled knob.
+        auto& reference = knob ("A4 Tuning");
+        setPlain (ids::referenceHz, 432.0f);
+        click (reference, 1, juce::ModifierKeys::altModifier);
+        const float once = plain (ids::referenceHz);
+        setPlain (ids::referenceHz, 432.0f);
+        click (reference, 2, juce::ModifierKeys::altModifier);
+        const float twice = plain (ids::referenceHz);
+        const bool altOpens = field (reference) != nullptr;
+
+        setPlain (ids::mode, 1.0f);
+        auto& formant = knob ("Formant");
+
+        for (int i = 0; i < 100 && formant.isEnabled(); ++i)
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (10);
+
+        click (formant, 2);
+        const bool disabledOpens = formant.isEnabled() || field (formant) != nullptr;
+        check (isNear (once, 440.0f) && isNear (twice, 440.0f) && ! altOpens && ! disabledOpens, "Alt+click resets; Formant in Live can't be typed",
+               "432 Hz to " + list ({ once, twice }) + "; no field on either");
+    }
 }
 
 void testProcessorStereoAndState()
@@ -3243,6 +3638,9 @@ int main (int argc, char* argv[])
     testAddedVibrato();
     testNoteTransitionCurve();
     testTransitionsDontOvershoot();
+    testCorrectionNeverPassesTheNote();
+    testSlowRetuneKeepsTheVibratoCentred();
+    testMidiNotesArriveOnTime();
     testVibratoIntoNoteChange();
     testConsonantsKeepTheirHighs();
     testVoiceKeepsItsAir();
@@ -3254,6 +3652,7 @@ int main (int argc, char* argv[])
     testBlockSizesAndCpu();
     testKeyDetection();
     testCompareButton();
+    testTypingValues();
     testProcessorStereoAndState();
 
     check (nonFiniteSamples == 0, "No NaN or Inf anywhere in the outputs", juce::String (nonFiniteSamples) + " samples");
