@@ -241,6 +241,7 @@ private:
 
     // Correction state (one value per hop). The correction applied is the sum of:
     //   noteCorrection     the in-note correction, a one-pole following the wanted correction at the retune speed
+    //                      and, except under a vibrato, never past it
     //   glide              what is left of the last note change or onset, decaying along an S-curve
     //   settle             what is left of a discontinuity in the vibrato split, decaying over ~20 ms
     //   vibrato terms      the kept vibrato's depth change and the added vibrato

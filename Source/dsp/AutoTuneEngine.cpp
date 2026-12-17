@@ -1169,6 +1169,34 @@ void AutoTuneEngine::updateCorrection (int64_t index)
 
         currentTarget = target;
         noteCorrection += alpha * (wanted - noteCorrection);
+
+        // What built up while the voice was away from the note (a dip at a consonant, the move from the
+        // last note) mustn't carry it past the note once it comes back on its own: the in-note correction
+        // stays between none and the one wanted. Not under a vibrato: its swings pass the note on every
+        // cycle, and cutting the correction there would flatten it and leave its centre off the note.
+        if (! vibrato.locked)
+        {
+            const float excess = noteCorrection - juce::jlimit (std::min (0.0f, wanted), std::max (0.0f, wanted), noteCorrection);
+            noteCorrection -= excess;
+
+            if (vibrato.released)
+            {
+                // The limit starts to apply again here, so the output settles into it.
+                settle.offset += excess;
+                discontinuity = true;
+            }
+            else if (excess * glide.offset < 0.0f)
+            {
+                // A glide pulling the other way was cancelling the excess: take as much off it, or it
+                // would hold the output back behind the voice. (Not a change in the input-driven part,
+                // so Live doesn't extrapolate it.)
+                const float cancelled = std::min (1.0f, std::abs (excess / glide.offset));
+                drivenCorrection += cancelled * glide.offset;
+                glide.offset *= 1.0f - cancelled;
+                glide.velocity *= 1.0f - cancelled;
+            }
+        }
+
         keptVibrato = keep ? (depth - 1.0f) * vibrato.vibrato : 0.0f;
 
         // Added vibrato: fades in over 150 ms once the note has been held for the delay, out over 50 ms

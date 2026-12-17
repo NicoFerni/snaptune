@@ -1911,6 +1911,158 @@ void testTransitionsDontOvershoot()
            "worst excursion past A3/C4 " + juce::String (100.0 * worst, 1) + " ct" + (worstCase.isEmpty() ? juce::String() : " (" + worstCase + ")"));
 }
 
+/** A MIDI target note starting (and the one before it ending) at a time in the song. */
+struct MidiNote
+{
+    double time;
+    int note;
+};
+
+/** Like runEngine in MIDI target mode, with the notes changing at their exact samples as in a DAW. */
+std::vector<float> runWithMidi (const std::vector<float>& in, double sampleRate, EngineSettings settings, const std::vector<MidiNote>& notes, int blockSize = 256,
+                                std::vector<PitchFrame>* frames = nullptr)
+{
+    settings.midiTargets = true;
+    AutoTuneEngine engine;
+    engine.setSettings (settings);
+    engine.prepare (sampleRate, 1);
+
+    const int latency = engine.getLatencySamples();
+    std::vector<float> buffer (in);
+    buffer.resize (in.size() + (size_t) latency, 0.0f);
+    size_t next = 0;
+
+    for (size_t pos = 0; pos < buffer.size();)
+    {
+        auto eventAt = [&] { return next < notes.size() ? (size_t) std::lround (notes[next].time * sampleRate) : buffer.size(); };
+
+        for (; eventAt() <= pos && next < notes.size(); ++next)
+        {
+            engine.allNotesOff();
+            engine.noteOn (notes[next].note);
+        }
+
+        const size_t end = std::min ({ buffer.size(), eventAt(), (pos / (size_t) blockSize + 1) * (size_t) blockSize });
+        float* channel = buffer.data() + pos;
+        engine.process (&channel, 1, 0, (int) (end - pos));
+        pos = end;
+
+        if (frames != nullptr)
+        {
+            PitchFrame chunk[256];
+
+            for (int count; (count = engine.popFrames (chunk, 256)) > 0;)
+                frames->insert (frames->end(), chunk, chunk + count);
+        }
+    }
+
+    nonFiniteSamples += std::count_if (buffer.begin(), buffer.end(), [] (float x) { return ! std::isfinite (x); });
+    return { buffer.begin() + latency, buffer.end() };
+}
+
+double smoothStep (double x)
+{
+    x = juce::jlimit (0.0, 1.0, x);
+    return x * x * (3.0 - 2.0 * x);
+}
+
+void testCorrectionNeverPassesTheNote()
+{
+    // A voice guided by MIDI dips a semitone and a half at a consonant and comes back on its own, or
+    // moves from G#3 to A3. The correction that built up on the way mustn't carry it past the note.
+    const double sampleRate = 48000.0;
+
+    auto dip = [] (double depth, double silence)
+    {
+        return [=] (double t)
+        {
+            if (t < 0.1 || t > 1.8 || (t > 1.0 && t < 1.0 + silence))
+                return 0.0;
+
+            const double down = t <= 1.0 ? smoothStep ((t - 0.96) / 0.04) : 1.0 - smoothStep ((t - 1.0 - silence) / 0.06);
+            return midiToHz (56.0 - depth * down);
+        };
+    };
+
+    struct Case
+    {
+        const char* name;
+        std::function<double (double)> voice;
+        std::vector<MidiNote> notes;
+        double direction; // +1: the voice arrives at the last note from below
+    };
+
+    const std::vector<Case> cases {
+        { "dip", dip (1.5, 0.0), { { 0.0, 56 } }, 1.0 },
+        { "dip with a 90 ms silence", dip (1.5, 0.09), { { 0.0, 56 } }, 1.0 },
+        { "bump", dip (-1.5, 0.0), { { 0.0, 56 } }, -1.0 },
+        { "G#3 to A3", [] (double t) { return t < 0.1 || t > 1.8 ? 0.0 : midiToHz (56.0 + smoothStep ((t - 1.0) / 0.04)); }, { { 0.0, 56 }, { 1.0, 57 } }, 1.0 },
+        { "A3 to G#3", [] (double t) { return t < 0.1 || t > 1.8 ? 0.0 : midiToHz (57.0 - smoothStep ((t - 1.0) / 0.04)); }, { { 0.0, 57 }, { 1.0, 56 } }, -1.0 },
+    };
+
+    for (auto mode : { LatencyMode::studio, LatencyMode::live })
+    {
+        double worst = -1.0e9, worstDisplayed = -1.0e9;
+        juce::String worstCase;
+
+        for (const auto& c : cases)
+        {
+            const auto input = renderVoice (sampleRate, 1.9, c.voice);
+
+            for (float retune : { 0.0f, 20.0f, 50.0f, 100.0f, 200.0f })
+            {
+                auto settings = hardTune();
+                settings.mode = mode;
+                settings.retuneMs = retune;
+                std::vector<PitchFrame> frames;
+                const auto output = runWithMidi (input, sampleRate, settings, c.notes, 256, &frames);
+
+                for (size_t i = 0; i < frames.size(); ++i)
+                    if (const double t = frameTime (i, sampleRate); frames[i].voiced && frames[i].targetNote == c.notes.back().note && t > 1.0 && t < 1.6)
+                        worstDisplayed = std::max (worstDisplayed, 100.0 * c.direction * ((double) frames[i].outputNote - c.notes.back().note));
+
+                for (const auto& p : trackPitch (output, sampleRate, 125.0, 1300.0, 0.012, 0.002))
+                {
+                    const double past = 100.0 * c.direction * (hzToMidi (p.hz) - c.notes.back().note);
+
+                    if (p.time > 1.0 && p.time < 1.6 && past > worst)
+                    {
+                        worst = past;
+                        worstCase = juce::String (c.name) + ", retune " + juce::String (retune, 0) + " ms";
+                    }
+                }
+            }
+        }
+
+        // Measured on the audio, even hard tune passes by ~8 ct while the voice moves this fast, and by more
+        // in Live, which plays audio a few ms newer than its estimate. The pitch aimed at has no such margin.
+        const bool live = mode == LatencyMode::live;
+        check (worstDisplayed < 1.0 && worst < (live ? 25.0 : 12.0), juce::String ("Correction never passes the note") + (live ? " [Live]" : " [Studio]"),
+               "furthest past it: audio " + juce::String (worst, 1) + " ct (" + worstCase + "), pitch aimed at " + juce::String (worstDisplayed, 1) + " ct");
+    }
+}
+
+void testSlowRetuneKeepsTheVibratoCentred()
+{
+    // A vibrato that swings across the note, sung 30 cents flat: each upswing passes the note, as it
+    // should. Slow retune has to keep its width and still bring its centre onto the note.
+    const double sampleRate = 48000.0;
+    const auto input = renderVoice (sampleRate, 3.0, [] (double t)
+                                    { return t < 0.1 || t > 2.9 ? 0.0 : midiToHz (55.7 + 0.5 * std::sin (juce::MathConstants<double>::twoPi * 5.5 * t)); });
+    const double inputDepth = stddev (outputCents (input, sampleRate, 0.8, 2.8, 56.0));
+
+    for (auto mode : { LatencyMode::studio, LatencyMode::live })
+    {
+        auto settings = hardTune();
+        settings.mode = mode;
+        settings.retuneMs = 200.0f;
+        const auto cents = outputCents (runWithMidi (input, sampleRate, settings, { { 0.0, 56 } }), sampleRate, 0.8, 2.8, 56.0);
+        check (std::abs (mean (cents)) < 4.0 && stddev (cents) > 0.8 * inputDepth,
+               juce::String ("Slow retune keeps a vibrato, centred") + (mode == LatencyMode::live ? " [Live]" : " [Studio]"),
+               "centre -30 -> " + juce::String (mean (cents), 1) + " ct; width (std) " + juce::String (inputDepth, 1) + " -> " + juce::String (stddev (cents), 1) + " ct");
+    }
+}
+
 void testVibratoIntoNoteChange()
 {
     // A note with vibrato that glides on to the next note: the vibrato tracker lets go as the voice
@@ -3243,6 +3395,8 @@ int main (int argc, char* argv[])
     testAddedVibrato();
     testNoteTransitionCurve();
     testTransitionsDontOvershoot();
+    testCorrectionNeverPassesTheNote();
+    testSlowRetuneKeepsTheVibratoCentred();
     testVibratoIntoNoteChange();
     testConsonantsKeepTheirHighs();
     testVoiceKeepsItsAir();
