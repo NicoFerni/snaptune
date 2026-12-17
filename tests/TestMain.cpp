@@ -2063,6 +2063,46 @@ void testSlowRetuneKeepsTheVibratoCentred()
     }
 }
 
+void testMidiNotesArriveOnTime()
+{
+    // The voice moves from G#3 to A3 exactly where the MIDI note does. At hard tune the output should
+    // change note there too. Taken early, the new note pulls up the end of the old one.
+    const double sampleRate = 48000.0, change = 1.0;
+    const auto input = renderVoice (sampleRate, 1.9, [=] (double t) { return t < 0.1 || t > 1.8 ? 0.0 : midiToHz (t < change ? 56.0 : 57.0); });
+
+    for (auto mode : { LatencyMode::studio, LatencyMode::live })
+    {
+        const bool live = mode == LatencyMode::live;
+        double earliest = 1.0e9, latest = -1.0e9, worstBefore = 0.0;
+
+        for (int blockSize : { 64, 512, 2048 })
+        {
+            auto settings = hardTune();
+            settings.mode = mode;
+            const auto output = runWithMidi (input, sampleRate, settings, { { 0.0, 56 }, { change, 57 } }, blockSize);
+            double crossed = 1.0e9;
+
+            for (const auto& p : trackPitch (output, sampleRate, 150.0, 1300.0, 0.006, 0.001))
+            {
+                const double note = hzToMidi (p.hz);
+
+                if (p.time > 0.8 && p.time < change - 0.008)
+                    worstBefore = std::max (worstBefore, 100.0 * std::abs (note - 56.0));
+
+                if (p.time > 0.8 && note > 56.5)
+                    crossed = std::min (crossed, 1000.0 * (p.time - change));
+            }
+
+            earliest = std::min (earliest, crossed);
+            latest = std::max (latest, crossed);
+        }
+
+        check (earliest > -8.0 && latest < 12.0 && worstBefore < 10.0, juce::String ("MIDI notes arrive on time") + (live ? " [Live]" : " [Studio]"),
+               "output changes note " + juce::String (earliest, 1) + " to " + juce::String (latest, 1) + " ms from the MIDI note; before it, off by up to "
+                   + juce::String (worstBefore, 1) + " ct");
+    }
+}
+
 void testVibratoIntoNoteChange()
 {
     // A note with vibrato that glides on to the next note: the vibrato tracker lets go as the voice
@@ -3397,6 +3437,7 @@ int main (int argc, char* argv[])
     testTransitionsDontOvershoot();
     testCorrectionNeverPassesTheNote();
     testSlowRetuneKeepsTheVibratoCentred();
+    testMidiNotesArriveOnTime();
     testVibratoIntoNoteChange();
     testConsonantsKeepTheirHighs();
     testVoiceKeepsItsAir();

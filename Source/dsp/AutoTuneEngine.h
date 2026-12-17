@@ -204,6 +204,8 @@ private:
 
     void pushFrame (const PitchFrame& frame) noexcept;
     void updateHeldMask() noexcept;
+    /** Pitch classes of the MIDI notes held at an input position (0: none). */
+    uint16_t heldMaskAt (double time) const noexcept;
 
     EngineSettings settings;
 
@@ -319,8 +321,20 @@ private:
 
     // MIDI target notes.
     std::array<int, 128> heldNotes {};
-    uint16_t heldMask = 0;
     std::atomic<uint16_t> heldMaskForUi { 0 };
+
+    /** The held notes from an input position on. Studio corrects audio tens of ms older than the newest
+        sample, so it looks up the notes that were held when that audio arrived. The newest change is at
+        (heldChangeCount - 1) & heldChangeMask, and there is always at least one. */
+    struct HeldChange
+    {
+        int64_t position = 0;
+        uint16_t mask = 0;
+    };
+
+    static constexpr int64_t heldChangeMask = 255;
+    std::array<HeldChange, (size_t) (heldChangeMask + 1)> heldChanges {};
+    int64_t heldChangeCount = 1;
 
     // Audio -> editor pitch frames.
     static constexpr int frameFifoSize = 2048;
