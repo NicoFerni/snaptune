@@ -1,10 +1,12 @@
 Real-time pitch correction: VST3, Audio Unit and a standalone app for macOS (universal, Apple Silicon + Intel), VST3 and a standalone app for Windows (64-bit), and VST3, LV2 and a standalone app for Linux (64-bit).
 
-### What's new in 2.5
+### What's new in 2.6
 
-- **Tune to any A:** a new **A4 Tuning** knob on the Correction page sets the pitch that every note is tuned against, from 425 to 455 Hz in half-hertz steps. Leave it at 440 Hz for standard tuning. If your beat or sample is tuned to 432 Hz, 442 Hz or anywhere in between, set the knob to match and the voice lands in tune with it. Double-click the knob to go back to 440 Hz.
+- **No more bend at the start of notes:** when the voice dipped briefly, as it often does after a consonant, and then came back on its own, the correction could push it past the note by up to almost a semitone. The tuned voice now stays between the pitch you sang and the target note. Vibrato and the glide between notes work as before.
+- **MIDI notes on time in Studio:** with **MIDI notes** on, a new MIDI note used to take effect about 25 ms before the audio it belongs to, so the end of the previous note was pulled toward it. Now the switch lines up with the audio.
+- **Type a knob's value:** double-click a knob to type its value, such as `35 ms` or `+1.5 st`, or the word it shows at its lowest setting, such as **Hard** or **Auto**. Press Enter or click elsewhere to apply it, or Esc to cancel. To reset a knob to its default, Alt-click it (Option-click on a Mac). This used to be a double-click.
 
-Sessions saved with earlier versions open as before, at 440 Hz.
+Sessions saved with earlier versions open as before.
 
 ### Install on macOS
 

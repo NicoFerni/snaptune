@@ -199,7 +199,7 @@ const faqs: { q: string; a: ReactNode; text?: string }[] = [
   },
   {
     q: "Can it tune to 432 Hz?",
-    a: "Yes. The A4 Tuning knob on the Correction page sets the pitch that every note is tuned against, from 425 to 455 Hz in half-hertz steps. Set it to whatever your beat or sample uses, such as 432 or 442. Double-click it to go back to 440.",
+    a: "Yes. The A4 Tuning knob on the Correction page sets the pitch that every note is tuned against, from 425 to 455 Hz in half-hertz steps. Set it to whatever your beat or sample uses, such as 432 or 442. Alt-click it (Option-click on a Mac) to go back to 440.",
   },
   {
     q: "Why does it sound robotic?",

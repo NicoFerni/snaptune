@@ -131,6 +131,7 @@ number, add a **MIDI Out** channel on the same port, write the melody in its pia
 | Mix | Dry/wet, latency-aligned. |
 | A4 Tuning | The pitch of A4 that every note is tuned against: 425–455 Hz in 0.5 Hz steps (about 2 cents each), 440 Hz by default. Presets leave it alone. |
 | Voice | Detection range: Soprano 110–1400 Hz, Alto/Tenor 75–1000 Hz, Low Male 65–600 Hz, Instrument 65–1600 Hz. |
+| Knobs | Drag to turn. Double-click to type a value, such as 35 ms or +1.5 st; Alt-click (Option-click on a Mac) goes back to the default. |
 | Pitch graph | The note range stays still while you sing. Scroll or drag to move it (it then stays put); double-click to follow the singer again. |
 
 ## Troubleshooting
