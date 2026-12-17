@@ -93,7 +93,36 @@ SnapLookAndFeel::SnapLookAndFeel()
     setColour (PopupMenu::highlightedBackgroundColourId, palette::lineBright);
     setColour (PopupMenu::highlightedTextColourId, palette::text);
     setColour (Slider::textBoxTextColourId, palette::text);
+    setColour (Label::textWhenEditingColourId, palette::text);
+    setColour (Label::backgroundWhenEditingColourId, palette::raised);
+    setColour (Label::outlineWhenEditingColourId, Colours::transparentBlack);
+    setColour (TextEditor::highlightColourId, palette::lineBright);
+    setColour (TextEditor::highlightedTextColourId, palette::text);
+    setColour (CaretComponent::caretColourId, palette::text);
     setColour (TooltipWindow::textColourId, palette::text);
+}
+
+namespace
+{
+    bool isHero (const juce::Slider& slider) { return (bool) slider.getProperties()["hero"]; }
+
+    // The hero knob's face, inside its tick ring and value arc.
+    float heroBodyRadius (juce::Rectangle<float> bounds) { return juce::jmin (bounds.getWidth(), bounds.getHeight()) * 0.5f - 26.0f; }
+} // namespace
+
+juce::Rectangle<float> knobValueArea (const juce::Slider& slider)
+{
+    auto bounds = slider.getLocalBounds().toFloat();
+
+    if (isHero (slider))
+        return juce::Rectangle<float> (heroBodyRadius (bounds) * 1.8f, 24.0f).withCentre (bounds.getCentre());
+
+    return bounds.removeFromBottom (18.0f);
+}
+
+juce::Font knobValueFont (const juce::Slider& slider)
+{
+    return uiFont (isHero (slider) ? 18.0f : 13.0f, true);
 }
 
 void SnapLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height, float sliderPos,
@@ -101,7 +130,7 @@ void SnapLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int wid
 {
     const auto bounds = juce::Rectangle<int> (x, y, width, height).toFloat();
 
-    if ((bool) slider.getProperties()["hero"])
+    if (isHero (slider))
         drawHeroKnob (g, bounds, sliderPos, startAngle, endAngle, slider);
     else
         drawSmallKnob (g, bounds, sliderPos, startAngle, endAngle, slider);
@@ -172,8 +201,8 @@ void SnapLookAndFeel::drawSmallKnob (juce::Graphics& g, juce::Rectangle<float> b
     g.strokePath (pointer, PathStrokeType (2.4f, PathStrokeType::curved, PathStrokeType::butt));
 
     g.setColour (emphasised ? palette::text : palette::textDim);
-    g.setFont (uiFont (13.0f, true));
-    g.drawText (slider.getTextFromValue (slider.getValue()), bounds.removeFromBottom (18.0f), Justification::centred);
+    g.setFont (knobValueFont (slider));
+    g.drawText (slider.getTextFromValue (slider.getValue()), knobValueArea (slider), Justification::centred);
 }
 
 void SnapLookAndFeel::drawHeroKnob (juce::Graphics& g, juce::Rectangle<float> bounds, float sliderPos, float startAngle,
@@ -205,7 +234,7 @@ void SnapLookAndFeel::drawHeroKnob (juce::Graphics& g, juce::Rectangle<float> bo
     if (slider.hasKeyboardFocus (false))
         drawFocusRing (g, Rectangle<float> (radius * 2.0f + 10.0f, radius * 2.0f + 10.0f).withCentre (centre), radius + 5.0f);
 
-    const float bodyRadius = radius - 20.0f;
+    const float bodyRadius = heroBodyRadius (bounds);
     drawKnobBody (g, centre, bodyRadius, emphasised);
 
     // Handle riding the end of the value arc.
@@ -214,9 +243,8 @@ void SnapLookAndFeel::drawHeroKnob (juce::Graphics& g, juce::Rectangle<float> bo
     g.fillEllipse (Rectangle<float> (9.0f, 9.0f).withCentre (handle));
 
     g.setColour (palette::text);
-    g.setFont (uiFont (18.0f, true));
-    g.drawText (slider.getTextFromValue (slider.getValue()), Rectangle<float> (bodyRadius * 1.9f, 24.0f).withCentre (centre),
-                Justification::centred);
+    g.setFont (knobValueFont (slider));
+    g.drawText (slider.getTextFromValue (slider.getValue()), knobValueArea (slider), Justification::centred);
 
     const auto startLabel = slider.getProperties()["startLabel"].toString();
     const auto endLabel = slider.getProperties()["endLabel"].toString();

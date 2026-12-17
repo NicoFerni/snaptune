@@ -2709,6 +2709,209 @@ void testCompareButton()
     check (! reopened.compareOriginal.load(), "Compare isn't saved with the session", "a reopened session is tuned");
 }
 
+/** Finds a child of a component, however deep: the first of its type that passes the test. */
+template <typename T>
+T* findChild (juce::Component& parent, const std::function<bool (T&)>& matches)
+{
+    for (auto* child : parent.getChildren())
+    {
+        if (auto* found = dynamic_cast<T*> (child); found != nullptr && matches (*found))
+            return found;
+
+        if (auto* found = findChild<T> (*child, matches))
+            return found;
+    }
+
+    return nullptr;
+}
+
+void testTypingValues()
+{
+    // Double-click a knob to type its value, in the real window (not on screen, so this runs anywhere).
+    SnapTuneProcessor processor;
+    processor.setPlayConfigDetails (2, 2, 48000.0, 512);
+    processor.prepareToPlay (48000.0, 512);
+    const std::unique_ptr<juce::AudioProcessorEditor> window (processor.createEditor());
+
+    auto knob = [&] (const char* title) -> juce::Slider&
+    { return *findChild<juce::Slider> (*window, [title] (juce::Slider& s) { return s.getTitle() == title; }); };
+    auto field = [] (juce::Slider& slider) { return findChild<juce::TextEditor> (slider, [] (juce::TextEditor& t) { return t.isVisible(); }); };
+    auto plain = [&] (const char* id) { return processor.apvts.getRawParameterValue (id)->load(); };
+    auto setPlain = [&] (const char* id, float value)
+    {
+        auto* p = processor.apvts.getParameter (id);
+        p->setValueNotifyingHost (p->convertTo0to1 (value));
+    };
+
+    auto click = [] (juce::Slider& slider, int times, juce::ModifierKeys keys = {})
+    {
+        const auto centre = slider.getLocalBounds().getCentre().toFloat();
+        const auto now = juce::Time::getCurrentTime();
+
+        for (int i = 1; i <= times; ++i)
+        {
+            const juce::MouseEvent e (juce::Desktop::getInstance().getMainMouseSource(), centre, keys.withFlags (juce::ModifierKeys::leftButtonModifier),
+                                      0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &slider, &slider, now, centre, now, i, false);
+            slider.mouseDown (e);
+            slider.mouseUp (e);
+
+            if (i == 2)
+                slider.mouseDoubleClick (e);
+        }
+    };
+
+    // Enter, Esc and a lost focus reach the field as messages: let them through until it closes.
+    auto closes = [&] (juce::Slider& slider)
+    {
+        for (int i = 0; i < 100 && field (slider) != nullptr; ++i)
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (10);
+
+        return field (slider) == nullptr;
+    };
+
+    const juce::KeyPress enter (juce::KeyPress::returnKey), escape (juce::KeyPress::escapeKey);
+    bool closed = true;
+
+    // Opens the field, types (nothing, if there's no text) and presses a key; returns the value after it.
+    auto type = [&] (const char* title, const char* id, const char* text, const juce::KeyPress& key)
+    {
+        auto& slider = knob (title);
+        click (slider, 2);
+        auto* editor = field (slider);
+
+        if (editor == nullptr)
+        {
+            closed = false;
+            return -1000.0f;
+        }
+
+        // Without a change message: the field takes one as "done" when it has no keyboard focus, and off
+        // screen nothing has.
+        if (text != nullptr)
+            editor->setText (text, false);
+
+        editor->keyPressed (key);
+        closed = closes (slider) && closed;
+        return plain (id);
+    };
+
+    auto isNear = [] (float value, float expected) { return std::abs (value - expected) < 0.001f; };
+    auto list = [] (std::initializer_list<float> values)
+    {
+        juce::StringArray text;
+
+        for (auto v : values)
+            text.add (juce::String (v, 2));
+
+        return text.joinIntoString (", ");
+    };
+
+    {
+        const float ms = type ("Retune Speed", ids::retune, "35 ms", enter), hard = type ("Retune Speed", ids::retune, "Hard", enter);
+        setPlain (ids::transition, 120.0f);
+        setPlain (ids::vibratoAdd, 30.0f);
+        const float automatic = type ("Transition", ids::transition, " auto ", enter), off = type ("Add vibrato", ids::vibratoAdd, "Off", enter);
+        const float up = type ("Formant", ids::formant, "+1.5 st", enter), comma = type ("Formant", ids::formant, "1,5", enter),
+                    down = type ("Formant", ids::formant, "-.5", enter);
+        check (closed && isNear (ms, 35.0f) && isNear (hard, 0.0f) && isNear (automatic, 0.0f) && isNear (off, 0.0f) && isNear (up, 1.5f) && isNear (comma, 1.5f) && isNear (down, -0.5f),
+               "Typed values: numbers, units and words", "35 ms, Hard, auto, Off, +1.5 st, 1,5 and -.5 gave " + list ({ ms, hard, automatic, off, up, comma, down }));
+    }
+
+    {
+        const float high = type ("Retune Speed", ids::retune, "9999", enter), low = type ("A4 Tuning", ids::referenceHz, "12", enter);
+        check (closed && isNear (high, 400.0f) && isNear (low, 425.0f), "Typed values: out of range clamps", "9999 ms and 12 Hz gave " + list ({ high, low }));
+    }
+
+    {
+        // The display rounds 20.3 ms to "20 ms": looking at it must not make it 20.
+        setPlain (ids::retune, 20.3f);
+        setPlain (ids::humanize, 40.0f);
+        juce::Array<float> kept;
+
+        for (auto* text : { "abc", "", "x5", "--5", "Auto" })
+            kept.add (type ("Retune Speed", ids::retune, text, enter));
+
+        kept.add (type ("Retune Speed", ids::retune, nullptr, enter));
+        kept.add (type ("Retune Speed", ids::retune, "50", escape));
+        const float humanize = type ("Humanize", ids::humanize, "Off", enter);
+        const bool same = std::all_of (kept.begin(), kept.end(), [&] (float v) { return isNear (v, 20.3f); });
+        check (closed && same && isNear (humanize, 40.0f), "Typed values: nonsense, no change and Esc keep it",
+               "20.3 ms stayed " + list ({ kept[0], kept[1], kept[2], kept[3], kept[4] }) + "; unedited " + list ({ kept[5] }) + "; Esc " + list ({ kept[6] }));
+    }
+
+    {
+        // Clicking outside, moving the focus elsewhere, pressing on the knob or hiding it: all apply and close.
+        auto& retune = knob ("Retune Speed");
+        auto open = [&] (const char* text)
+        {
+            click (retune, 2);
+            field (retune)->setText (text, false);
+        };
+
+        open ("60");
+        juce::Component::getCurrentlyModalComponent()->inputAttemptWhenModal(); // what a click outside does
+        bool allClosed = closes (retune);
+        const float outside = plain (ids::retune);
+        open ("70");
+        field (retune)->focusLost (juce::Component::focusChangedByTabKey);
+        allClosed = closes (retune) && allClosed;
+        const float focus = plain (ids::retune);
+        open ("80");
+        click (retune, 1);
+        allClosed = field (retune) == nullptr && allClosed;
+        const float pressed = plain (ids::retune);
+        open ("90");
+        retune.setVisible (false);
+        allClosed = field (retune) == nullptr && allClosed;
+        retune.setVisible (true);
+        const float hidden = plain (ids::retune);
+        check (allClosed && isNear (outside, 60.0f) && isNear (focus, 70.0f) && isNear (pressed, 80.0f) && isNear (hidden, 90.0f), "Typed values: leaving the field applies",
+               "click outside, focus lost, knob pressed, knob hidden: " + list ({ outside, focus, pressed, hidden }));
+    }
+
+    {
+        // One begin and one end around the change, so the host can write it as automation.
+        struct Gestures final : public juce::AudioProcessorParameter::Listener
+        {
+            void parameterValueChanged (int, float) override { log << "v"; }
+            void parameterGestureChanged (int, bool starting) override { log << (starting ? "(" : ")"); }
+            juce::String log;
+        } gestures;
+
+        auto& retune = knob ("Retune Speed");
+        click (retune, 2);
+        processor.apvts.getParameter (ids::retune)->addListener (&gestures);
+        field (retune)->setText ("35", false);
+        field (retune)->keyPressed (enter);
+        const bool done = closes (retune);
+        processor.apvts.getParameter (ids::retune)->removeListener (&gestures);
+        check (done && gestures.log == "(v)", "Typed values: one gesture for the host", "begin, value, end: " + gestures.log);
+    }
+
+    {
+        // Alt+click resets, once or twice, without opening the field; nor does it open on a disabled knob.
+        auto& reference = knob ("A4 Tuning");
+        setPlain (ids::referenceHz, 432.0f);
+        click (reference, 1, juce::ModifierKeys::altModifier);
+        const float once = plain (ids::referenceHz);
+        setPlain (ids::referenceHz, 432.0f);
+        click (reference, 2, juce::ModifierKeys::altModifier);
+        const float twice = plain (ids::referenceHz);
+        const bool altOpens = field (reference) != nullptr;
+
+        setPlain (ids::mode, 1.0f);
+        auto& formant = knob ("Formant");
+
+        for (int i = 0; i < 100 && formant.isEnabled(); ++i)
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (10);
+
+        click (formant, 2);
+        const bool disabledOpens = formant.isEnabled() || field (formant) != nullptr;
+        check (isNear (once, 440.0f) && isNear (twice, 440.0f) && ! altOpens && ! disabledOpens, "Alt+click resets; Formant in Live can't be typed",
+               "432 Hz to " + list ({ once, twice }) + "; no field on either");
+    }
+}
+
 void testProcessorStereoAndState()
 {
     const double sampleRate = 44100.0;
@@ -3449,6 +3652,7 @@ int main (int argc, char* argv[])
     testBlockSizesAndCpu();
     testKeyDetection();
     testCompareButton();
+    testTypingValues();
     testProcessorStereoAndState();
 
     check (nonFiniteSamples == 0, "No NaN or Inf anywhere in the outputs", juce::String (nonFiniteSamples) + " samples");

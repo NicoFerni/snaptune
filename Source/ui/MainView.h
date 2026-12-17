@@ -40,18 +40,32 @@ private:
     using ComboBoxAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
     using ButtonAttachment = juce::AudioProcessorValueTreeState::ButtonAttachment;
 
-    /** A knob that takes keyboard focus (arrow keys move it) and repaints to show its focus ring. */
+    /** A knob that takes keyboard focus (arrow keys move it) and repaints to show its focus ring.
+        Double-click types its value; Alt+click resets it (juce::Slider's own gesture). */
     struct FocusSlider final : public juce::Slider
     {
+        FocusSlider();
+
         void focusGained (FocusChangeType) override { repaint(); }
         void focusLost (FocusChangeType) override { repaint(); }
 
         // Holding Shift as the drag starts moves the knob five times slower, for exact settings.
         void mouseDown (const juce::MouseEvent& e) override
         {
+            valueField.hideEditor (false); // applies what was typed, before the drag moves it
             setMouseDragSensitivity (e.mods.isShiftDown() ? 1200 : 240);
             juce::Slider::mouseDown (e);
         }
+
+        void mouseDoubleClick (const juce::MouseEvent&) override;
+        void visibilityChanged() override;
+
+    private:
+        void applyTyped (const juce::String&);
+
+        // Sits over the number, only while it's being typed. The Label takes care of when to apply: on Enter,
+        // a click outside or lost focus, once, and never on Esc or if the text wasn't edited.
+        juce::Label valueField;
     };
 
     /** A switch that is lit gold, with other words on it, while it's on: Compare says Original while

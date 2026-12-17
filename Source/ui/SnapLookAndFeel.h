@@ -43,6 +43,11 @@ void drawPanel (juce::Graphics&, juce::Rectangle<float> bounds, float radius = 6
 /** The SnapTune mark: a cent sign drawn as a tuner, an arc with the needle through it, green on a gold tile. */
 void drawLogo (juce::Graphics&, juce::Rectangle<float> bounds);
 
+/** Where a knob's value is written, and its font: on the face of the hero knob, under a small one.
+    Typing a value happens in the same place. */
+juce::Rectangle<float> knobValueArea (const juce::Slider&);
+juce::Font knobValueFont (const juce::Slider&);
+
 /** Knobs read these component properties:
       "hero"       large style with the value inside and end labels
       "bipolar"    value arc grows from the centre
