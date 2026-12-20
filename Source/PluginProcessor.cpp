@@ -10,29 +10,37 @@ SnapTuneProcessor::SnapTuneProcessor()
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "SnapTune", createParameterLayout())
 {
-    key = apvts.getRawParameterValue (ids::key);
-    scale = apvts.getRawParameterValue (ids::scale);
-    retune = apvts.getRawParameterValue (ids::retune);
-    humanize = apvts.getRawParameterValue (ids::humanize);
-    amount = apvts.getRawParameterValue (ids::amount);
-    formant = apvts.getRawParameterValue (ids::formant);
-    tracking = apvts.getRawParameterValue (ids::tracking);
-    mix = apvts.getRawParameterValue (ids::mix);
-    voice = apvts.getRawParameterValue (ids::voice);
-    midi = apvts.getRawParameterValue (ids::midi);
-    mode = apvts.getRawParameterValue (ids::mode);
-    transition = apvts.getRawParameterValue (ids::transition);
-    keepVibrato = apvts.getRawParameterValue (ids::vibrato);
-    vibratoDepth = apvts.getRawParameterValue (ids::vibratoDepth);
-    vibratoAdd = apvts.getRawParameterValue (ids::vibratoAdd);
-    vibratoRate = apvts.getRawParameterValue (ids::vibratoRate);
-    vibratoDelay = apvts.getRawParameterValue (ids::vibratoDelay);
-    referenceHz = apvts.getRawParameterValue (ids::referenceHz);
+    key = safeParameter (ids::key);
+    scale = safeParameter (ids::scale);
+    retune = safeParameter (ids::retune);
+    humanize = safeParameter (ids::humanize);
+    amount = safeParameter (ids::amount);
+    formant = safeParameter (ids::formant);
+    tracking = safeParameter (ids::tracking);
+    mix = safeParameter (ids::mix);
+    voice = safeParameter (ids::voice);
+    midi = safeParameter (ids::midi);
+    mode = safeParameter (ids::mode);
+    transition = safeParameter (ids::transition);
+    keepVibrato = safeParameter (ids::vibrato);
+    vibratoDepth = safeParameter (ids::vibratoDepth);
+    vibratoAdd = safeParameter (ids::vibratoAdd);
+    vibratoRate = safeParameter (ids::vibratoRate);
+    vibratoDelay = safeParameter (ids::vibratoDelay);
+    referenceHz = safeParameter (ids::referenceHz);
 
     for (int pc = 0; pc < 12; ++pc)
-        notes[(size_t) pc] = apvts.getRawParameterValue (ids::note (pc));
+        notes[(size_t) pc] = safeParameter (ids::note (pc));
 
     telemetry->pluginCreated (wrapperType);
+}
+
+SnapTuneProcessor::SafeParameter SnapTuneProcessor::safeParameter (const juce::String& id)
+{
+    auto* parameter = apvts.getParameter (id);
+    jassert (parameter != nullptr);
+    const auto& range = parameter->getNormalisableRange();
+    return { apvts.getRawParameterValue (id), range.start, range.end, parameter->convertFrom0to1 (parameter->getDefaultValue()) };
 }
 
 SnapTuneProcessor::~SnapTuneProcessor()
@@ -62,29 +70,29 @@ void SnapTuneProcessor::prepareToPlay (double sampleRate, int)
 EngineSettings SnapTuneProcessor::readSettings() const
 {
     EngineSettings s;
-    s.key = juce::jlimit (0, 11, (int) key->load());
-    s.scale = (Scale) juce::jlimit (0, (int) Scale::numScales - 1, (int) scale->load());
-    s.retuneMs = retune->load();
-    s.humanize = humanize->load() * 0.01f;
-    s.amount = amount->load() * 0.01f;
-    s.formantSemitones = formant->load();
-    s.tracking = tracking->load() * 0.01f;
-    s.mix = compareOriginal.load() ? 0.0f : mix->load() * 0.01f;
-    s.voice = (VoiceType) juce::jlimit (0, (int) VoiceType::numTypes - 1, (int) voice->load());
-    s.midiTargets = midi->load() > 0.5f;
-    s.mode = mode->load() > 0.5f ? LatencyMode::live : LatencyMode::studio;
-    s.transitionMs = transition->load();
-    s.keepVibrato = keepVibrato->load() > 0.5f;
-    s.vibratoDepth = vibratoDepth->load() * 0.01f;
-    s.vibratoAddCents = vibratoAdd->load();
-    s.vibratoRateHz = vibratoRate->load();
-    s.vibratoDelayMs = vibratoDelay->load();
-    s.referenceHz = referenceHz->load();
+    s.key = juce::jlimit (0, 11, (int) key.load());
+    s.scale = (Scale) juce::jlimit (0, (int) Scale::numScales - 1, (int) scale.load());
+    s.retuneMs = retune.load();
+    s.humanize = humanize.load() * 0.01f;
+    s.amount = amount.load() * 0.01f;
+    s.formantSemitones = formant.load();
+    s.tracking = tracking.load() * 0.01f;
+    s.mix = compareOriginal.load() ? 0.0f : mix.load() * 0.01f;
+    s.voice = (VoiceType) juce::jlimit (0, (int) VoiceType::numTypes - 1, (int) voice.load());
+    s.midiTargets = midi.load() > 0.5f;
+    s.mode = mode.load() > 0.5f ? LatencyMode::live : LatencyMode::studio;
+    s.transitionMs = transition.load();
+    s.keepVibrato = keepVibrato.load() > 0.5f;
+    s.vibratoDepth = vibratoDepth.load() * 0.01f;
+    s.vibratoAddCents = vibratoAdd.load();
+    s.vibratoRateHz = vibratoRate.load();
+    s.vibratoDelayMs = vibratoDelay.load();
+    s.referenceHz = referenceHz.load();
 
     uint16_t custom = 0;
 
     for (int pc = 0; pc < 12; ++pc)
-        if (notes[(size_t) pc]->load() > 0.5f)
+        if (notes[(size_t) pc].load() > 0.5f)
             custom = (uint16_t) (custom | (1u << pc));
 
     s.customMask = custom;
@@ -166,8 +174,22 @@ juce::AudioProcessorEditor* SnapTuneProcessor::createEditor()
     return new SnapTuneEditor (*this);
 }
 
+juce::var SnapTuneProcessor::getUiProperty (const juce::Identifier& name, const juce::var& fallback) const
+{
+    const juce::ScopedLock sl (stateLock);
+    return apvts.state.getProperty (name, fallback);
+}
+
+void SnapTuneProcessor::setUiProperty (const juce::Identifier& name, const juce::var& value)
+{
+    const juce::ScopedLock sl (stateLock);
+    apvts.state.setProperty (name, value, nullptr);
+}
+
 void SnapTuneProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
+    const juce::ScopedLock sl (stateLock);
+
     if (auto xml = apvts.copyState().createXml())
         copyXmlToBinary (*xml, destData);
 }
@@ -184,15 +206,24 @@ void SnapTuneProcessor::setStateInformation (const void* data, int sizeInBytes)
             {
                 if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (parameter))
                 {
-                    if (xml->getChildByAttribute ("id", ranged->paramID) == nullptr)
+                    const auto fallback = ranged->convertFrom0to1 (ranged->getDefaultValue());
+                    auto* child = xml->getChildByAttribute ("id", ranged->paramID);
+
+                    if (child == nullptr)
                     {
-                        auto* child = xml->createNewChildElement ("PARAM");
+                        child = xml->createNewChildElement ("PARAM");
                         child->setAttribute ("id", ranged->paramID);
-                        child->setAttribute ("value", ranged->convertFrom0to1 (ranged->getDefaultValue()));
+                        child->setAttribute ("value", fallback);
+                    }
+                    else if (! std::isfinite (child->getDoubleAttribute ("value", fallback)))
+                    {
+                        // A damaged session: the knob comes back at its default instead of showing "nan".
+                        child->setAttribute ("value", fallback);
                     }
                 }
             }
 
+            const juce::ScopedLock sl (stateLock);
             apvts.replaceState (juce::ValueTree::fromXml (*xml));
         }
     }

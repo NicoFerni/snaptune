@@ -2912,6 +2912,112 @@ void testTypingValues()
     }
 }
 
+// A NaN or Inf from upstream (a plugin that blew up, a host's bad block) used to stay in the
+// detector's filters for good: tuning stopped until the plugin was prepared again.
+void testBadInputSamples()
+{
+    const double sampleRate = 48000.0;
+    auto input = renderVoice (sampleRate, 5.7, melodyPitch (offKeyMelody));
+    input[(size_t) (0.5 * sampleRate)] = std::numeric_limits<float>::quiet_NaN();
+    input[(size_t) (1.5 * sampleRate)] = std::numeric_limits<float>::infinity();
+    input[(size_t) (1.5 * sampleRate) + 7] = -std::numeric_limits<float>::infinity();
+    input[(size_t) (2.6 * sampleRate)] = 1.0e30f;
+
+    for (auto mode : { LatencyMode::studio, LatencyMode::live })
+    {
+        auto settings = hardTune();
+        settings.mode = mode;
+        const auto before = nonFiniteSamples;
+        const auto output = runEngine (input, sampleRate, settings);
+        const bool finite = nonFiniteSamples == before;
+        const auto track = trackPitch (output, sampleRate);
+        std::vector<double> errors;
+
+        // The notes after the bad samples still land on their targets.
+        for (size_t n = 2; n < offKeyMelody.size(); ++n)
+            for (auto e : centsInRange (track, offKeyMelody[n].start + 0.2, offKeyMelody[n].end - 0.1, offKeyMelody[n].note))
+                errors.push_back (std::abs (e));
+
+        const juce::String name (mode == LatencyMode::live ? "Live" : "Studio");
+        check (finite && errors.size() > 200 && percentile (errors, 0.5) < 5.0, "Tuning survives NaN / Inf input (" + name + ")",
+               juce::String (finite ? "output finite" : "NON-FINITE output") + ", later notes median " + juce::String (percentile (errors, 0.5), 2)
+                   + " ct (" + juce::String ((int) errors.size()) + " frames)");
+    }
+}
+
+// Hosts' automation and damaged sessions can hand any value to a parameter. NaN used to reach the
+// engine, which indexed memory with it (a crash on x86) or put out NaN.
+void testBadParameterValues()
+{
+    const double sampleRate = 48000.0;
+    const auto voice = renderVoice (sampleRate, 2.0, melodyPitch (offKeyMelody));
+    juce::StringArray failed;
+    bool stateCleaned = true;
+
+    {
+        SnapTuneProcessor probe;
+
+        for (auto* p : probe.getParameters())
+        {
+            auto* ranged = dynamic_cast<juce::RangedAudioParameter*> (p);
+
+            if (ranged == nullptr)
+                continue;
+
+            for (float bad : { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(), -1.0e30f, 1.0e30f })
+            {
+                for (bool viaState : { false, true })
+                {
+                    SnapTuneProcessor processor;
+
+                    if (viaState)
+                    {
+                        auto xml = processor.apvts.copyState().createXml();
+                        xml->getChildByAttribute ("id", ranged->paramID)->setAttribute ("value", juce::String (bad));
+                        juce::MemoryBlock state;
+                        juce::AudioProcessor::copyXmlToBinary (*xml, state);
+                        processor.setStateInformation (state.getData(), (int) state.getSize());
+
+                        if (! std::isfinite (processor.apvts.getRawParameterValue (ranged->paramID)->load()))
+                            stateCleaned = false;
+                    }
+                    else
+                    {
+                        processor.apvts.getParameter (ranged->paramID)->setValueNotifyingHost (bad);
+                    }
+
+                    processor.setPlayConfigDetails (2, 2, sampleRate, 512);
+                    processor.prepareToPlay (sampleRate, 512);
+                    juce::AudioBuffer<float> buffer (2, 512);
+                    juce::MidiBuffer midi;
+                    bool finite = true;
+
+                    for (size_t pos = 0; pos + 512 <= voice.size(); pos += 512)
+                    {
+                        for (int i = 0; i < 512; ++i)
+                        {
+                            buffer.setSample (0, i, voice[pos + (size_t) i]);
+                            buffer.setSample (1, i, voice[pos + (size_t) i]);
+                        }
+
+                        processor.processBlock (buffer, midi);
+
+                        for (int i = 0; i < 512; ++i)
+                            finite = finite && std::isfinite (buffer.getSample (0, i)) && std::abs (buffer.getSample (0, i)) < 4.0f;
+                    }
+
+                    if (! finite)
+                        failed.addIfNotAlreadyThere (ranged->paramID + (viaState ? " (session)" : " (automation)"));
+                }
+            }
+        }
+    }
+
+    check (failed.isEmpty() && stateCleaned, "NaN / Inf / huge parameter values are harmless",
+           failed.isEmpty() ? juce::String (stateCleaned ? "every parameter, automation and sessions" : "a session kept a NaN value")
+                            : "bad output with " + failed.joinIntoString (", "));
+}
+
 void testProcessorStereoAndState()
 {
     const double sampleRate = 44100.0;
@@ -3654,6 +3760,8 @@ int main (int argc, char* argv[])
     testCompareButton();
     testTypingValues();
     testProcessorStereoAndState();
+    testBadInputSamples();
+    testBadParameterValues();
 
     check (nonFiniteSamples == 0, "No NaN or Inf anywhere in the outputs", juce::String (nonFiniteSamples) + " samples");
 

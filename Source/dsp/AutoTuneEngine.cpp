@@ -12,6 +12,8 @@ namespace
     constexpr int markCapacity = 4096; // power of two
     constexpr int windowTableSize = 2048;
     constexpr float maxFormantSemitones = 5.0f;
+    constexpr float maxInputLevel = 1000.0f; // +60 dBFS, far past anything real audio reaches
+    constexpr double lowestSampleRate = 8000.0; // below ~100 Hz the unvoiced grain spacing rounds to 0
 
     // Per-hop limits of the pitch tracking (a hop is 2.7 ms at every sample rate).
     constexpr int maxBridgedHops = 15;   // continuity carries a voice through ~40 ms of poor periodicity at most
@@ -162,7 +164,8 @@ AutoTuneEngine::AutoTuneEngine()
 
 void AutoTuneEngine::prepare (double newSampleRate, int newMaxChannels)
 {
-    sampleRate = newSampleRate;
+    // A rate this low (or NaN) is a broken host, not audio; running at the floor beats hanging.
+    sampleRate = newSampleRate >= lowestSampleRate ? newSampleRate : lowestSampleRate;
     maxChannels = juce::jlimit (1, 2, newMaxChannels);
     activeChannels = maxChannels;
 
@@ -400,7 +403,11 @@ void AutoTuneEngine::process (float* const* channels, int numChannels, int start
 
         for (int c = 0; c < activeChannels; ++c)
         {
-            const float x = channels[c][i];
+            // One NaN or Inf from upstream would stay in the recursive filters below for good and the
+            // detector would never hear a voice again: it becomes silence. Absurd levels are capped so
+            // the filters and energy sums can't overflow into Inf either.
+            float x = channels[c][i];
+            x = std::isfinite (x) ? juce::jlimit (-maxInputLevel, maxInputLevel, x) : 0.0f;
             inputRing[(size_t) c][slot] = x;
             mono += x;
         }

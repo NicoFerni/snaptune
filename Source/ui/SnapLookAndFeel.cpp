@@ -9,24 +9,25 @@ namespace
     {
         return juce::Typeface::createSystemTypefaceFor (data, (size_t) size);
     }
+} // namespace
 
-    const juce::Typeface::Ptr& literataRegular()
-    {
-        static const auto typeface = loadTypeface (SnapTuneFonts::LiterataRegular_ttf, SnapTuneFonts::LiterataRegular_ttfSize);
-        return typeface;
-    }
+// Shared by every open editor and let go when the last one closes. Not function-local statics: on
+// Windows a typeface holds Direct2D and DirectWrite, and a static would release them while the DLL
+// unloads (under the loader lock, or after DirectWrite is gone), which can crash or hang the DAW.
+struct SnapLookAndFeel::Typefaces
+{
+    juce::Typeface::Ptr literataRegular = loadTypeface (SnapTuneFonts::LiterataRegular_ttf, SnapTuneFonts::LiterataRegular_ttfSize);
+    juce::Typeface::Ptr literataSemiBold = loadTypeface (SnapTuneFonts::LiterataSemiBold_ttf, SnapTuneFonts::LiterataSemiBold_ttfSize);
+    juce::Typeface::Ptr rokkittExtraBold = loadTypeface (SnapTuneFonts::RokkittExtraBold_ttf, SnapTuneFonts::RokkittExtraBold_ttfSize);
+};
 
-    const juce::Typeface::Ptr& literataSemiBold()
-    {
-        static const auto typeface = loadTypeface (SnapTuneFonts::LiterataSemiBold_ttf, SnapTuneFonts::LiterataSemiBold_ttfSize);
-        return typeface;
-    }
-
-    const juce::Typeface::Ptr& rokkittExtraBold()
-    {
-        static const auto typeface = loadTypeface (SnapTuneFonts::RokkittExtraBold_ttf, SnapTuneFonts::RokkittExtraBold_ttfSize);
-        return typeface;
-    }
+namespace
+{
+    // Every open SnapLookAndFeel holds the typefaces, so these only look them up.
+    using SharedTypefaces = juce::SharedResourcePointer<SnapLookAndFeel::Typefaces>;
+    juce::Typeface::Ptr literataRegular() { return SharedTypefaces()->literataRegular; }
+    juce::Typeface::Ptr literataSemiBold() { return SharedTypefaces()->literataSemiBold; }
+    juce::Typeface::Ptr rokkittExtraBold() { return SharedTypefaces()->rokkittExtraBold; }
 } // namespace
 
 juce::Font uiFont (float height, bool bold)
@@ -76,6 +77,8 @@ void drawLogo (juce::Graphics& g, juce::Rectangle<float> r)
 }
 
 //==============================================================================
+SnapLookAndFeel::~SnapLookAndFeel() = default;
+
 SnapLookAndFeel::SnapLookAndFeel()
 {
     using namespace juce;

@@ -37,6 +37,8 @@ UpdateCheck::UpdateCheck() : juce::Thread ("SnapTune update check") {}
 
 UpdateCheck::~UpdateCheck()
 {
+    signalThreadShouldExit();
+    request.cancel();
     stopThread (4000);
 }
 
@@ -113,18 +115,12 @@ void UpdateCheck::run()
     }
 
     int status = 0;
-    const auto options = juce::URL::InputStreamOptions (juce::URL::ParameterHandling::inAddress)
-                             .withConnectionTimeoutMs (3000)
-                             .withStatusCode (&status)
-                             .withProgressCallback ([this] (int, int) { return ! threadShouldExit(); });
-
     const auto url = juce::SystemStats::getEnvironmentVariable ("SNAPTUNE_UPDATE_URL", "https://getsnaptune.com/api/version");
-    const auto stream = juce::URL (url).createInputStream (options);
+    const auto body = request.fetch (url, {}, {}, status);
 
-    if (stream == nullptr || status != 200)
+    if (status != 200)
         return;
 
-    const auto body = stream->readEntireStreamAsString();
     const auto answer = parseVersionAnswer (body);
 
     if (answer.version.isEmpty() || body.length() > 4000 || threadShouldExit())

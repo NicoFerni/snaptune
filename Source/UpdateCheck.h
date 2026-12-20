@@ -1,6 +1,6 @@
 #pragma once
 
-#include <juce_core/juce_core.h>
+#include "Telemetry.h"
 
 namespace snaptune
 {
@@ -59,6 +59,7 @@ private:
     mutable juce::CriticalSection lock;
     juce::String newer;
     Notice notice;
+    CancellableRequest request;
     std::atomic<bool> started { false };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (UpdateCheck)

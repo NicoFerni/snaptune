@@ -167,7 +167,7 @@ MainView::MainView (SnapTuneProcessor& p)
     controlTabs.onChange = [this] (int page)
     {
         showPage (page);
-        audioProcessor.apvts.state.setProperty (pageProperty, page, nullptr);
+        audioProcessor.setUiProperty (pageProperty, page);
     };
     addAndMakeVisible (controlTabs);
 
@@ -181,7 +181,7 @@ MainView::MainView (SnapTuneProcessor& p)
     setSize (baseWidth, baseHeight);
     refreshPill();
 
-    const int page = juce::jlimit ((int) correctionPage, (int) vibratoPage, (int) audioProcessor.apvts.state.getProperty (pageProperty, 0));
+    const int page = juce::jlimit ((int) correctionPage, (int) vibratoPage, (int) audioProcessor.getUiProperty (pageProperty, 0));
     controlTabs.setSelectedIndex (page, juce::dontSendNotification);
     showPage (page);
 
@@ -743,7 +743,7 @@ void MainView::showPreset()
 
     if (match >= 0)
     {
-        audioProcessor.apvts.state.setProperty (lastPresetProperty, match, nullptr);
+        audioProcessor.setUiProperty (lastPresetProperty, match);
 
         if (presetBox.getSelectedId() != match + 1)
             presetBox.setSelectedId (match + 1, juce::dontSendNotification);
@@ -752,7 +752,7 @@ void MainView::showPreset()
     }
 
     // Moved off a preset: say which one this started from, instead of looking like none was chosen.
-    const int last = (int) audioProcessor.apvts.state.getProperty (lastPresetProperty, -1);
+    const int last = (int) audioProcessor.getUiProperty (lastPresetProperty, -1);
     const auto text = last >= 0 && last < numFactoryPresets ? juce::String (factoryPresets[last].name) + " (edited)" : juce::String ("Choose a preset");
 
     if (presetBox.getText() != text)
@@ -784,7 +784,7 @@ void MainView::applyPreset (int index)
         return;
 
     const auto& p = factoryPresets[index];
-    audioProcessor.apvts.state.setProperty (lastPresetProperty, index, nullptr);
+    audioProcessor.setUiProperty (lastPresetProperty, index);
     setParameter (ids::retune, p.retune);
     setParameter (ids::humanize, p.humanize);
     setParameter (ids::amount, p.amount);

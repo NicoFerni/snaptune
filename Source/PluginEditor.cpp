@@ -12,7 +12,7 @@ SnapTuneEditor::SnapTuneEditor (SnapTuneProcessor& p)
 {
     // Reopen at the size the user left it (read before the resize limits trigger a first resize).
     // The 0.91x floor keeps the 11 pt captions at the 10 pt macOS minimum.
-    const auto scale = juce::jlimit (0.91, 1.5, (double) audioProcessor.apvts.state.getProperty (uiScaleProperty, 1.0));
+    const auto scale = juce::jlimit (0.91, 1.5, (double) audioProcessor.getUiProperty (uiScaleProperty, 1.0));
 
     setLookAndFeel (&lookAndFeel);
     addAndMakeVisible (view);
@@ -41,5 +41,5 @@ void SnapTuneEditor::resized()
     view.setTransform (juce::AffineTransform::scale (scale));
 
     if (rememberSize)
-        audioProcessor.apvts.state.setProperty (uiScaleProperty, scale, nullptr);
+        audioProcessor.setUiProperty (uiScaleProperty, scale);
 }
