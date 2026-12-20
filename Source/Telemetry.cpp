@@ -51,10 +51,49 @@ juce::String hostName()
     return juce::File (juce::PluginHostType::getHostPath()).getFileNameWithoutExtension();
 }
 
+juce::String CancellableRequest::fetch (const juce::String& url, const juce::String& postBody, const juce::String& headers, int& status)
+{
+    const bool post = postBody.isNotEmpty();
+    juce::WebInputStream stream (post ? juce::URL (url).withPOSTData (postBody) : juce::URL (url), post);
+    stream.withExtraHeaders (headers).withConnectionTimeout (3000);
+
+    {
+        const juce::ScopedLock sl (lock);
+
+        if (cancelled)
+            return {};
+
+        current = &stream;
+    }
+
+    juce::String response;
+
+    if (stream.connect (nullptr))
+    {
+        status = stream.getStatusCode();
+        response = stream.readEntireStreamAsString();
+    }
+
+    const juce::ScopedLock sl (lock);
+    current = nullptr;
+    return cancelled ? juce::String() : response;
+}
+
+void CancellableRequest::cancel()
+{
+    const juce::ScopedLock sl (lock);
+    cancelled = true;
+
+    if (current != nullptr)
+        current->cancel();
+}
+
 Telemetry::Telemetry() : juce::Thread ("SnapTune telemetry") {}
 
 Telemetry::~Telemetry()
 {
+    signalThreadShouldExit();
+    request.cancel();
     stopThread (4000);
 
     // A clean shutdown: this session didn't crash.
@@ -192,18 +231,10 @@ void Telemetry::pluginCreated (juce::AudioProcessor::WrapperType wrapperType)
 
 void Telemetry::run()
 {
-    int status = 0;
-    const auto options = juce::URL::InputStreamOptions (juce::URL::ParameterHandling::inPostData)
-                             .withExtraHeaders ("Content-Type: application/json")
-                             .withConnectionTimeoutMs (3000)
-                             .withStatusCode (&status)
-                             .withProgressCallback ([this] (int, int) { return ! threadShouldExit(); });
-
     // Fire and forget: offline machines and blocked hosts just don't show up in the panel.
     const auto url = juce::SystemStats::getEnvironmentVariable ("SNAPTUNE_TELEMETRY_URL", endpoint);
-
-    if (auto stream = juce::URL (url).withPOSTData (body).createInputStream (options))
-        stream->readEntireStreamAsString();
+    int status = 0;
+    request.fetch (url, body, "Content-Type: application/json", status);
 }
 
 #else

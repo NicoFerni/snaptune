@@ -1,5 +1,15 @@
 Real-time pitch correction: VST3, Audio Unit and a standalone app for macOS (universal, Apple Silicon + Intel), VST3 and a standalone app for Windows (64-bit), and VST3, LV2 and a standalone app for Linux (64-bit).
 
+### What's fixed in 2.6.1
+
+A stability update. Nothing about the sound changes.
+
+- **Tuning no longer stops after a glitch upstream:** one broken sample (NaN or Inf) from a plugin before SnapTune, or from the DAW, used to turn the correction off until you reopened the project. The voice kept playing, but untuned. SnapTune now ignores the bad sample and keeps tuning.
+- **No more crash or noise from a broken automation value or session:** if a knob received an invalid value from automation or a damaged session, SnapTune could output noise or, on Windows and Intel Macs, crash the DAW. It now uses the knob's default value instead.
+- **Safer to close on Windows:** SnapTune releases its fonts when its window closes, not while Windows unloads the plugin. Some DAWs could crash or hang on exit because of this.
+- **No freeze on a slow network:** removing SnapTune or closing its window while it was checking for updates on a slow connection could freeze the DAW for a few seconds. The check is now cancelled right away.
+- **Saving while the window is open:** a DAW that saves the session in the background while the window is open can no longer clash with the window's own settings.
+
 ### What's new in 2.6
 
 - **No more bend at the start of notes:** when the voice dipped briefly, as it often does after a consonant, and then came back on its own, the correction could push it past the note by up to almost a semitone. The tuned voice now stays between the pitch you sang and the target note. Vibrato and the glide between notes work as before.

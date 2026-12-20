@@ -56,6 +56,9 @@ class SnapLookAndFeel final : public juce::LookAndFeel_V4
 {
 public:
     SnapLookAndFeel();
+    ~SnapLookAndFeel() override;
+
+    struct Typefaces;
 
     void drawRotarySlider (juce::Graphics&, int x, int y, int width, int height, float sliderPos,
                            float rotaryStartAngle, float rotaryEndAngle, juce::Slider&) override;
@@ -78,5 +81,8 @@ public:
 private:
     void drawSmallKnob (juce::Graphics&, juce::Rectangle<float>, float sliderPos, float startAngle, float endAngle, juce::Slider&);
     void drawHeroKnob (juce::Graphics&, juce::Rectangle<float>, float sliderPos, float startAngle, float endAngle, juce::Slider&);
+
+    // Keeps the fonts loaded while this look is in use (see Typefaces in the .cpp).
+    juce::SharedResourcePointer<Typefaces> typefaces;
 };
 } // namespace snaptune
