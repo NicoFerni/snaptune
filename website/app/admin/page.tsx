@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { hostLabel } from "@/lib/funnel";
+import { RETENTION_WEEKS, type RetentionCell } from "@/lib/retention";
 import { storageConfigured } from "@/lib/telemetry";
 import {
   ago,
@@ -57,6 +58,9 @@ export default function Admin() {
         </Suspense>
         <Suspense fallback={<Loading title="Numbers" height="h-64" />}>
           <Numbers />
+        </Suspense>
+        <Suspense fallback={<Loading title="Retention by install week" height="h-72" />}>
+          <Retention />
         </Suspense>
         <Suspense fallback={<Loading title="Last 30 days" />}>
           <Trends />
@@ -341,6 +345,35 @@ async function Numbers() {
       </div>
       <Funnel data={m.funnel} />
     </section>
+  );
+}
+
+// Below this many installs, one person moves the rate by more than five points.
+const RETENTION_MIN = 20;
+
+function retentionCell(cell: RetentionCell, key: number) {
+  if (cell.base < RETENTION_MIN) return <span key={key} className="text-faint">–</span>;
+  return <span key={key} title={`${cell.active} of ${cell.base}`}>{percent(cell.active, cell.base)}</span>;
+}
+
+async function Retention() {
+  const { overall, cohorts } = (await getMetrics()).retention;
+  return (
+    <Panel
+      title="Retention by install week"
+      info={`Of the installs first seen in each week, how many had a DAW session in the 1st, 2nd… week after their first one. If a row stops falling between weeks 4 and 8, those people stayed. A dash: under ${RETENTION_MIN} installs have finished that week, or the saved events don't go back that far. In the All row, later weeks come only from older installs.`}
+    >
+      <Table
+        head={["First seen", "Installs", ...Array.from({ length: RETENTION_WEEKS }, (_, i) => `Week ${i + 1}`)]}
+        align={["left", ...Array.from({ length: RETENTION_WEEKS + 1 }, () => "right" as const)]}
+        rows={(cohorts.length ? [overall, ...cohorts] : []).map((c) => [
+          <span key="l" className={`whitespace-nowrap ${c === overall ? "font-semibold" : "text-muted"}`}>{c.label}</span>,
+          c.installs,
+          ...c.weeks.map(retentionCell),
+        ])}
+        empty="No installs yet."
+      />
+    </Panel>
   );
 }
 

@@ -3,6 +3,7 @@ import { DAY, day, dayStart } from "@/lib/days";
 import { readFeedback, readNotice } from "@/lib/feedback";
 import { buildFunnel, type FunnelWindow } from "@/lib/funnel";
 import { mailConfigured, readInboxes } from "@/lib/mail";
+import { buildRetention } from "@/lib/retention";
 import { readSearch, searchConfigured } from "@/lib/search-console";
 import { isDawHost, readTelemetry, readUniqueDownloads, snapshotDownloads, storageConfigured, type StoredInstall, type TelemetryEvent } from "@/lib/telemetry";
 
@@ -214,6 +215,7 @@ export const getMetrics = cache(async () => {
     searchClicks,
     searchImpressions,
     funnel,
+    retention: buildRetention(installs, events, now),
     w7,
     w30,
     pace7: pace(w7, installs, firstSeen),
