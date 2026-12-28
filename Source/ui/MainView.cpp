@@ -310,8 +310,8 @@ void MainView::paint (juce::Graphics& g)
     g.drawText ("SNAPTUNE", Rectangle<float> ((float) header.getX() + 42.0f, 18.0f, wordmarkWidth + 4.0f, 32.0f), Justification::centredLeft);
 
     g.setColour (palette::textDim);
-    g.setFont (labelFont());
-    g.drawText (versionText, Rectangle<float> ((float) header.getX() + 42.0f + wordmarkWidth + 10.0f, 26.0f, 40.0f, 19.0f),
+    g.setFont (uiFont (13.0f));
+    g.drawText (versionText, Rectangle<float> ((float) header.getX() + 42.0f + wordmarkWidth + 7.0f, 26.0f, 40.0f, 19.0f),
                 Justification::centredLeft);
 
     // Latency readout next to the mode switch.
@@ -319,7 +319,7 @@ void MainView::paint (juce::Graphics& g)
     g.setFont (labelFont());
     g.setColour (palette::textDim);
     g.drawText ("Latency", latencyArea.withHeight (16).translated (0, 3), Justification::centredRight);
-    g.setFont (uiFont (15.0f, true));
+    g.setFont (uiFont (16.0f, true));
     g.setColour (palette::text);
     g.drawText (sampleRate > 0.0 ? String (1000.0 * audioProcessor.engine.getLatencySamples() / sampleRate, 1) + " ms" : String ("--"),
                 latencyArea.withTrimmedTop (20), Justification::centredRight);
@@ -369,7 +369,7 @@ void MainView::paint (juce::Graphics& g)
                                       (float) controlsPanel.getBottom() - 18.0f - (float) captionY));
         g.setColour (palette::textDim);
         g.drawText ("Your vibrato", keepVibratoButton.getX() + 2, captionY, keepVibratoButton.getWidth(), 16, Justification::centredLeft);
-        g.setFont (uiFont (11.5f));
+        g.setFont (uiFont (13.0f));
         g.drawFittedText ("Kept on the tuned note,\neven at hard tune", keepVibratoButton.getX() + 2, keepVibratoButton.getBottom() + 6,
                           keepVibratoButton.getWidth(), 30, Justification::topLeft, 2);
         g.setFont (labelFont());
@@ -377,7 +377,7 @@ void MainView::paint (juce::Graphics& g)
 
     g.setColour (palette::textDim);
     g.drawText ("Voice", voiceBox.getX() + 2, captionY, voiceBox.getWidth(), 16, Justification::centredLeft);
-    g.setFont (uiFont (11.5f));
+    g.setFont (uiFont (13.0f));
     g.drawFittedText ("Pitch range the detector\nlistens for", voiceBox.getX() + 2, voiceBox.getBottom() + 8, voiceBox.getWidth(), 30,
                       Justification::topLeft, 2);
 }
@@ -434,7 +434,7 @@ void MainView::refreshPill()
     headerPill.setHelpText (tooltip);
 
     // Sized to its words, and never into the latency readout.
-    const float textWidth = juce::GlyphArrangement::getStringWidth (uiFont (13.0f, true), text);
+    const float textWidth = juce::GlyphArrangement::getStringWidth (uiFont (14.0f, true), text);
     headerPill.setSize (juce::jmin (latencyArea.getX() - 16 - headerPill.getX(), (int) std::ceil (textWidth) + 46), 26);
     headerPill.repaint();
 }
@@ -538,7 +538,7 @@ void MainView::LitButton::paintButton (juce::Graphics& g, bool highlighted, bool
         drawFocusRing (g, r.expanded (0.5f), 4.0f);
 
     g.setColour (on ? palette::panel : palette::text);
-    g.setFont (uiFont (13.5f, true));
+    g.setFont (uiFont (14.5f, true));
     g.drawText (on ? onText : getButtonText(), getLocalBounds(), Justification::centred);
 }
 
@@ -546,7 +546,7 @@ void MainView::HeaderPill::paintButton (juce::Graphics& g, bool highlighted, boo
 {
     using namespace juce;
 
-    const auto font = uiFont (13.0f, true);
+    const auto font = uiFont (14.0f, true);
     const auto pill = getLocalBounds().toFloat().reduced (0.5f);
     const float lift = down ? 0.32f : highlighted ? 0.22f : 0.12f;
 
@@ -632,7 +632,7 @@ void MainView::refreshState()
         shownMode = mode;
         auto& formant = knobs[formantKnob]->slider;
         formant.setEnabled (mode == 0);
-        formant.setAlpha (mode == 0 ? 1.0f : 0.35f);
+        formant.setAlpha (mode == 0 ? 1.0f : 0.6f);
         repaint (controlsPanel);
     }
 
@@ -644,9 +644,9 @@ void MainView::refreshState()
     if (vibratoState != shownVibratoState)
     {
         shownVibratoState = vibratoState;
-        vibratoKnobs[depthKnob]->slider.setAlpha (keep ? 1.0f : 0.45f);
-        vibratoKnobs[rateKnob]->slider.setAlpha (adding ? 1.0f : 0.45f);
-        vibratoKnobs[delayKnob]->slider.setAlpha (adding ? 1.0f : 0.45f);
+        vibratoKnobs[depthKnob]->slider.setAlpha (keep ? 1.0f : 0.6f);
+        vibratoKnobs[rateKnob]->slider.setAlpha (adding ? 1.0f : 0.6f);
+        vibratoKnobs[delayKnob]->slider.setAlpha (adding ? 1.0f : 0.6f);
         controlTabs.setMarked (vibratoPage, keep || adding);
     }
 

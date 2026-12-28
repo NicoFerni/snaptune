@@ -17,7 +17,7 @@ void TabSwitch::Tab::paintButton (juce::Graphics& g, bool highlighted, bool)
 
     const auto bounds = getLocalBounds().toFloat();
     const bool on = getToggleState();
-    const auto font = uiFont (13.5f, true);
+    const auto font = uiFont (15.0f, true);
     const float width = GlyphArrangement::getStringWidth (font, getButtonText());
     const float left = bounds.getX() + 2.0f;
 
@@ -86,7 +86,7 @@ void TabSwitch::resized()
 
     for (auto* tab : tabs)
     {
-        const int width = juce::roundToInt (juce::GlyphArrangement::getStringWidth (uiFont (13.5f, true), tab->getButtonText())) + 30;
+        const int width = juce::roundToInt (juce::GlyphArrangement::getStringWidth (uiFont (15.0f, true), tab->getButtonText())) + 30;
         tab->setBounds (x, 0, width, getHeight());
         x += width + 8;
     }

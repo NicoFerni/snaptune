@@ -45,7 +45,7 @@ void NotePills::Pill::paintButton (juce::Graphics& g, bool hover, bool)
         Path shape;
         shape.addRoundedRectangle (pill.reduced (1.0f), radius - 1.0f);
         g.reduceClipRegion (shape);
-        g.setColour (palette::input.withAlpha (0.38f));
+        g.setColour (palette::input.withAlpha (0.25f));
         g.fillRect (pill.withTop (pill.getBottom() - jmax (2.0f, heard * pill.getHeight())));
     }
 
@@ -54,7 +54,7 @@ void NotePills::Pill::paintButton (juce::Graphics& g, bool hover, bool)
 
     // The note being tuned to right now: gold, with a bar along its foot.
     g.setColour (isTarget ? palette::accent : (inScale ? palette::text : palette::textFaint));
-    g.setFont (uiFont (sharp ? 12.0f : 14.0f, true));
+    g.setFont (uiFont (sharp ? 14.0f : 15.5f, true));
     g.drawText (getButtonText(), pill, Justification::centred);
 
     if (isTarget)

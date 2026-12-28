@@ -124,7 +124,7 @@ void TunerGauge::paint (juce::Graphics& g)
     };
 
     // Track and the "in tune" window.
-    g.setColour (palette::lineBright);
+    g.setColour (palette::track);
     g.strokePath (arc (-rangeCents, rangeCents), arcStroke);
     g.setColour (palette::accent.withAlpha (0.28f));
     g.strokePath (arc (-5.0f, 5.0f), arcStroke);
@@ -139,12 +139,12 @@ void TunerGauge::paint (juce::Graphics& g)
                     major ? 1.4f : 1.0f);
     }
 
-    g.setFont (labelFont (12.0f));
+    g.setFont (labelFont());
     g.setColour (palette::textDim);
 
     for (int cents : { -50, 50 })
         g.drawText (cents < 0 ? String::fromUTF8 ("\xe2\x88\x92" "50") : String ("+50"),
-                    Rectangle<float> (38.0f, 14.0f).withCentre (centre.getPointOnCircumference (radius - 24.0f, angleFor ((float) cents))),
+                    Rectangle<float> (38.0f, 16.0f).withCentre (centre.getPointOnCircumference (radius - 24.0f, angleFor ((float) cents))),
                     Justification::centred);
 
     if (presence > 0.01f)
@@ -179,24 +179,24 @@ void TunerGauge::paint (juce::Graphics& g)
     name.append (hasNote ? noteName (note) : "--", displayFont (58.0f), noteColour);
 
     if (hasNote)
-        name.append (String (noteOctave (note)), displayFont (26.0f), noteColour.withAlpha (0.6f));
+        name.append (String (noteOctave (note)), displayFont (26.0f), noteColour.withAlpha (0.8f));
 
     name.draw (g, textArea);
 
     // Status line and the two readouts.
     const bool locked = std::abs (targetOutput) < 3.0f;
-    g.setFont (labelFont (12.5f));
+    g.setFont (labelFont (14.5f));
     g.setColour (! active ? palette::textDim : (locked ? palette::accent : palette::textDim));
     g.drawText (statusText(),
-                Rectangle<float> (180.0f, 16.0f).withCentre (centre.translated (0.0f, -radius * 0.5f + 38.0f)), Justification::centred);
+                Rectangle<float> (180.0f, 18.0f).withCentre (centre.translated (0.0f, -radius * 0.5f + 38.0f)), Justification::centred);
 
     const float readoutY = arcEndY + 13.0f;
     auto readout = [&] (float x, Justification just, Colour colour, const String& label, const String& value)
     {
-        g.setFont (labelFont (12.0f));
+        g.setFont (labelFont());
         g.setColour (palette::textDim);
         g.drawText (label, Rectangle<float> (x, readoutY, 90.0f, 15.0f), just);
-        g.setFont (uiFont (17.0f, true));
+        g.setFont (uiFont (19.0f, true));
         g.setColour (colour);
         g.drawText (value, Rectangle<float> (x, readoutY + 16.0f, 90.0f, 21.0f), just);
     };

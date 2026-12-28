@@ -9,18 +9,19 @@ namespace snaptune
     selected thing in a group), sage for the pitch as sung. */
 namespace palette
 {
-    inline const juce::Colour background { 0xff133621 }; // the window's ground
-    inline const juce::Colour panel { 0xff0e2a19 };      // panels and the graph's white-key lanes
-    inline const juce::Colour raised { 0xff1b462b };     // controls
-    inline const juce::Colour line { 0xff234d34 };       // panel edges and dividers
-    inline const juce::Colour lineBright { 0xff2f5f40 }; // control edges, inactive tracks
-    inline const juce::Colour grid { 0xff173a24 };       // the graph's row lines
-    inline const juce::Colour laneBlack { 0xff0b2314 };  // the graph's black-key lanes
+    inline const juce::Colour background { 0xff194229 }; // the window's ground
+    inline const juce::Colour panel { 0xff113320 };      // panels and the graph's white-key lanes
+    inline const juce::Colour raised { 0xff265c3b };     // controls
+    inline const juce::Colour line { 0xff34694a };       // panel edges and dividers
+    inline const juce::Colour lineBright { 0xff75a585 }; // control edges and minor ticks; at least 4:1 on the ground and panels
+    inline const juce::Colour track { 0xff3b7350 };      // the unlit part of an arc, highlighted menu rows
+    inline const juce::Colour grid { 0xff1f4a30 };       // the graph's row lines
+    inline const juce::Colour laneBlack { 0xff0c2717 };  // the graph's black-key lanes
     inline const juce::Colour text { 0xffefe8cf };       // ivory
-    inline const juce::Colour textDim { 0xffb4bea4 };    // labels; 4.5:1 or better on every surface
-    inline const juce::Colour textFaint { 0xff8e9c87 };  // placeholders and disabled controls only
+    inline const juce::Colour textDim { 0xffd6dbc4 };    // labels; 4.5:1 or better on every surface
+    inline const juce::Colour textFaint { 0xffa9b5a1 };  // placeholders and disabled controls only
     inline const juce::Colour accent { 0xfff4d96c };     // gold: corrected pitch, the selection
-    inline const juce::Colour input { 0xff9cc0a4 };      // sage: detected pitch
+    inline const juce::Colour input { 0xffb0dcbb };      // sage: detected pitch
     inline const juce::Colour held { 0xffefe8cf };       // held MIDI notes
 } // namespace palette
 
@@ -30,9 +31,9 @@ juce::Font uiFont (float height, bool bold = false);
 /** Rokkitt ExtraBold, the display face: the wordmark and the tuner's note name. */
 juce::Font displayFont (float height);
 
-/** Labels above and beside controls: sentence case, regular weight. 12.5 stays above the 10 pt macOS
-    minimum down to the smallest window size (0.91x). */
-juce::Font labelFont (float height = 12.5f);
+/** Labels above and beside controls: sentence case, regular weight. 14 is still 12.7 pt at the
+    smallest window size (0.91x). */
+juce::Font labelFont (float height = 14.0f);
 
 /** Keyboard focus ring drawn around a control's bounds. */
 void drawFocusRing (juce::Graphics&, juce::Rectangle<float> bounds, float radius);

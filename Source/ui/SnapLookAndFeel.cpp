@@ -93,13 +93,13 @@ SnapLookAndFeel::SnapLookAndFeel()
     setColour (PopupMenu::backgroundColourId, palette::raised);
     setColour (PopupMenu::textColourId, palette::text);
     setColour (PopupMenu::headerTextColourId, palette::textDim);
-    setColour (PopupMenu::highlightedBackgroundColourId, palette::lineBright);
+    setColour (PopupMenu::highlightedBackgroundColourId, palette::track);
     setColour (PopupMenu::highlightedTextColourId, palette::text);
     setColour (Slider::textBoxTextColourId, palette::text);
     setColour (Label::textWhenEditingColourId, palette::text);
     setColour (Label::backgroundWhenEditingColourId, palette::raised);
     setColour (Label::outlineWhenEditingColourId, Colours::transparentBlack);
-    setColour (TextEditor::highlightColourId, palette::lineBright);
+    setColour (TextEditor::highlightColourId, palette::track);
     setColour (TextEditor::highlightedTextColourId, palette::text);
     setColour (CaretComponent::caretColourId, palette::text);
     setColour (TooltipWindow::textColourId, palette::text);
@@ -125,7 +125,7 @@ juce::Rectangle<float> knobValueArea (const juce::Slider& slider)
 
 juce::Font knobValueFont (const juce::Slider& slider)
 {
-    return uiFont (isHero (slider) ? 18.0f : 13.0f, true);
+    return uiFont (isHero (slider) ? 20.0f : 15.0f, true);
 }
 
 void SnapLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height, float sliderPos,
@@ -149,7 +149,7 @@ namespace
         const PathStrokeType stroke (thickness, PathStrokeType::curved, PathStrokeType::butt);
         Path track;
         track.addCentredArc (centre.x, centre.y, radius, radius, 0.0f, startAngle, endAngle, true);
-        g.setColour (emphasised ? palette::lineBright.brighter (0.15f) : palette::lineBright);
+        g.setColour (emphasised ? palette::track.brighter (0.15f) : palette::track);
         g.strokePath (track, stroke);
 
         const float origin = bipolar ? (startAngle + endAngle) * 0.5f : startAngle;
@@ -187,7 +187,7 @@ void SnapLookAndFeel::drawSmallKnob (juce::Graphics& g, juce::Rectangle<float> b
     const float angle = startAngle + sliderPos * (endAngle - startAngle);
 
     // Gold is kept for the output pitch and Retune Speed; the supporting knobs stay ivory.
-    const auto arcColour = ! slider.isEnabled() ? palette::lineBright : (emphasised ? palette::text : palette::textDim);
+    const auto arcColour = ! slider.isEnabled() ? palette::track : (emphasised ? palette::text : palette::textDim);
     drawValueArc (g, centre, radius - 3.0f, 4.0f, startAngle, endAngle, angle, (bool) slider.getProperties()["bipolar"], arcColour,
                   emphasised);
 
@@ -203,7 +203,7 @@ void SnapLookAndFeel::drawSmallKnob (juce::Graphics& g, juce::Rectangle<float> b
     g.setColour (slider.isEnabled() ? palette::text : palette::textFaint);
     g.strokePath (pointer, PathStrokeType (2.4f, PathStrokeType::curved, PathStrokeType::butt));
 
-    g.setColour (emphasised ? palette::text : palette::textDim);
+    g.setColour (slider.isEnabled() ? palette::text : palette::textFaint);
     g.setFont (knobValueFont (slider));
     g.drawText (slider.getTextFromValue (slider.getValue()), knobValueArea (slider), Justification::centred);
 }
@@ -251,12 +251,12 @@ void SnapLookAndFeel::drawHeroKnob (juce::Graphics& g, juce::Rectangle<float> bo
 
     const auto startLabel = slider.getProperties()["startLabel"].toString();
     const auto endLabel = slider.getProperties()["endLabel"].toString();
-    g.setFont (labelFont (12.0f));
+    g.setFont (labelFont());
     g.setColour (palette::textDim);
     const auto startPoint = centre.getPointOnCircumference (radius + 2.0f, startAngle);
     const auto endPoint = centre.getPointOnCircumference (radius + 2.0f, endAngle);
-    g.drawText (startLabel, Rectangle<float> (60.0f, 14.0f).withCentre (startPoint.translated (-4.0f, 12.0f)), Justification::centred);
-    g.drawText (endLabel, Rectangle<float> (60.0f, 14.0f).withCentre (endPoint.translated (4.0f, 12.0f)), Justification::centred);
+    g.drawText (startLabel, Rectangle<float> (60.0f, 16.0f).withCentre (startPoint.translated (-4.0f, 12.0f)), Justification::centred);
+    g.drawText (endLabel, Rectangle<float> (60.0f, 16.0f).withCentre (endPoint.translated (4.0f, 12.0f)), Justification::centred);
 }
 
 void SnapLookAndFeel::drawComboBox (juce::Graphics& g, int width, int height, bool, int, int, int, int, juce::ComboBox& box)
@@ -283,7 +283,7 @@ void SnapLookAndFeel::drawComboBox (juce::Graphics& g, int width, int height, bo
 
 juce::Font SnapLookAndFeel::getComboBoxFont (juce::ComboBox&)
 {
-    return uiFont (14.0f, true);
+    return uiFont (15.0f, true);
 }
 
 void SnapLookAndFeel::positionComboBoxText (juce::ComboBox& box, juce::Label& label)
@@ -294,7 +294,7 @@ void SnapLookAndFeel::positionComboBoxText (juce::ComboBox& box, juce::Label& la
 
 juce::Font SnapLookAndFeel::getPopupMenuFont()
 {
-    return uiFont (14.0f);
+    return uiFont (15.0f);
 }
 
 void SnapLookAndFeel::drawPopupMenuBackground (juce::Graphics& g, int width, int height)
@@ -331,7 +331,7 @@ void SnapLookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& b
     if (button.hasKeyboardFocus (false))
         drawFocusRing (g, box.expanded (3.0f), 5.0f);
 
-    const auto font = uiFont (13.0f, true);
+    const auto font = uiFont (14.0f, true);
     const auto labelArea = r.withLeft (box.getRight() + 8.0f);
     g.setColour (on || highlighted ? palette::text : palette::textDim);
     g.setFont (font);
@@ -357,9 +357,9 @@ void SnapLookAndFeel::drawCornerResizer (juce::Graphics& g, int w, int h, bool i
 juce::Rectangle<int> SnapLookAndFeel::getTooltipBounds (const juce::String& tipText, juce::Point<int> screenPos, juce::Rectangle<int> parentArea)
 {
     juce::AttributedString text;
-    text.append (tipText, uiFont (13.0f), palette::text);
+    text.append (tipText, uiFont (14.0f), palette::text);
     juce::TextLayout layout;
-    layout.createLayoutWithBalancedLineLengths (text, 260.0f);
+    layout.createLayoutWithBalancedLineLengths (text, 280.0f);
 
     const int w = (int) std::ceil (layout.getWidth()) + 22;
     const int h = (int) std::ceil (layout.getHeight()) + 16;
@@ -377,7 +377,7 @@ void SnapLookAndFeel::drawTooltip (juce::Graphics& g, const juce::String& tipTex
     g.drawRoundedRectangle (bounds.reduced (0.5f), 4.0f, 1.0f);
 
     juce::AttributedString text;
-    text.append (tipText, uiFont (13.0f), palette::text);
+    text.append (tipText, uiFont (14.0f), palette::text);
     juce::TextLayout layout;
     layout.createLayoutWithBalancedLineLengths (text, (float) width - 22.0f);
     layout.draw (g, bounds.reduced (11.0f, 8.0f));
