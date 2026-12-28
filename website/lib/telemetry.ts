@@ -34,7 +34,20 @@ export type TelemetryEvent = {
   country: string;
 };
 
-export const MAX_EVENTS = 20000;
+// The privacy page states this number. At about 640 events a day it holds some three months, enough
+// for the eight weeks lib/retention.ts follows.
+export const MAX_EVENTS = 60000;
+
+// Upstash rejects requests over 10 MB, so the events are read a page at a time (about 2 MB each).
+const EVENTS_PAGE = 10000;
+
+async function readEvents(): Promise<TelemetryEvent[]> {
+  const starts = Array.from({ length: Math.ceil(MAX_EVENTS / EVENTS_PAGE) }, (_, i) => i * EVENTS_PAGE);
+  const pages = await Promise.all(starts.map((start) => redis(["LRANGE", "events", start, start + EVENTS_PAGE - 1])));
+  // A ping that lands between two reads shifts the list and repeats an event across pages.
+  const unique = new Set(pages.flatMap(([page]) => (page as string[]) ?? []));
+  return [...unique].map((e) => JSON.parse(e) as TelemetryEvent);
+}
 
 // The developer's own installs, left out of every metric so testing doesn't skew them.
 // An install's id is in ~/Library/Application Support/SnapTune/install-id (macOS).
@@ -82,13 +95,11 @@ export async function redis(...commands: (string | number)[][]): Promise<unknown
 export type StoredInstall = Install & { id: string };
 
 export async function readTelemetry(): Promise<{ installs: StoredInstall[]; events: TelemetryEvent[] }> {
-  const [hash, list] = await redis(["HGETALL", "installs"], ["LRANGE", "events", 0, MAX_EVENTS - 1]);
+  const [[hash], all] = await Promise.all([redis(["HGETALL", "installs"]), readEvents()]);
 
   // HGETALL comes back as a flat [field, value, field, value, …] array.
   const fields = (hash as string[]) ?? [];
-  const events = ((list as string[]) ?? [])
-    .map((e) => JSON.parse(e) as TelemetryEvent)
-    .filter((e) => !IGNORED_INSTALLS.has(e.install));
+  const events = all.filter((e) => !IGNORED_INSTALLS.has(e.install));
 
   // One install is one device (the id lives in the user's app data, shared by every DAW and
   // version), and it only counts once it has run in a DAW: an install only a scanner or
