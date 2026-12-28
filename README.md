@@ -109,6 +109,13 @@ cmake --build build --config Release --target SnapTune_VST3 SnapTune_Standalone
 number, add a **MIDI Out** channel on the same port, write the melody in its piano roll, and turn on
 **MIDI notes**. While notes are held the voice is tuned to them (any octave); otherwise it uses the scale.
 
+**MIDI target notes in Ableton Live:** with SnapTune on the vocal's audio track, turn on **MIDI notes**. Add a
+MIDI track with the melody or chords, set its **MIDI To** to the vocal track, and choose **SnapTune** in the
+menu just below. Leave the MIDI track's **Monitor** on *Auto* to play clips, or set it to *In* to play live.
+
+Hold a chord and the voice goes to its closest note. SnapTune always outputs a single voice, so chords don't
+create harmonies.
+
 ## Controls
 
 | Control | What it does |
