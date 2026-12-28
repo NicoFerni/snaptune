@@ -221,7 +221,7 @@ void PitchGraph::paint (juce::Graphics& g)
 
         if (inScale)
         {
-            g.setColour (palette::text.withAlpha (0.025f));
+            g.setColour (palette::text.withAlpha (0.05f));
             g.fillRect (lane);
         }
 
@@ -236,7 +236,7 @@ void PitchGraph::paint (juce::Graphics& g)
         if ((inScale || pitchClass (note) == 0) && rowHeight > 11.0f)
         {
             g.setColour (note == liveTarget ? palette::background : (inScale ? palette::text : palette::textDim));
-            g.setFont (uiFont (jmin (11.5f, rowHeight * 0.58f), true));
+            g.setFont (uiFont (jmin (13.5f, rowHeight * 0.68f), true));
             g.drawText (String (noteName (note)) + String (noteOctave (note)), key.withTrimmedRight (7.0f), Justification::centredRight);
         }
     }
@@ -252,7 +252,7 @@ void PitchGraph::paint (juce::Graphics& g)
 
     for (float x = plot.getRight() - phase; x > plot.getX(); x -= secondWidth)
     {
-        g.setColour (palette::text.withAlpha (0.035f));
+        g.setColour (palette::text.withAlpha (0.07f));
         g.fillRect (Rectangle<float> (x, bounds.getY(), 1.0f, bounds.getHeight()));
     }
 
@@ -306,11 +306,11 @@ void PitchGraph::paint (juce::Graphics& g)
         g.reduceClipRegion (plot.toNearestInt());
 
         // The sung line is dashed so the two curves differ by more than colour.
-        g.setFillType (fading (palette::input.withAlpha (0.85f)));
-        g.fillPath (dashedStroke (buildPath (false), 1.6f));
+        g.setFillType (fading (palette::input));
+        g.fillPath (dashedStroke (buildPath (false), 2.0f));
 
         g.setFillType (fading (palette::accent));
-        g.strokePath (buildPath (true), PathStrokeType (2.4f, PathStrokeType::curved, PathStrokeType::rounded));
+        g.strokePath (buildPath (true), PathStrokeType (2.8f, PathStrokeType::curved, PathStrokeType::rounded));
     }
 
     // "Now" marker on the newest voiced frame, with the note it is tuned to.
@@ -337,7 +337,7 @@ void PitchGraph::paint (juce::Graphics& g)
             g.setColour (palette::accent.withAlpha (0.7f));
             g.drawRoundedRectangle (tag, 3.0f, 1.0f);
             g.setColour (palette::accent);
-            g.setFont (uiFont (12.0f, true));
+            g.setFont (uiFont (14.0f, true));
             g.drawText (label, tag, Justification::centred);
         }
 
@@ -364,7 +364,7 @@ void PitchGraph::paint (juce::Graphics& g)
             g.fillPath (arrow);
 
             const int note = latest->targetNote >= 0 ? latest->targetNote : (int) std::lround (latest->outputNote);
-            g.setFont (uiFont (12.0f, true));
+            g.setFont (uiFont (14.0f, true));
             g.drawText (String (noteName (note)) + String (noteOctave (note)), tag.withTrimmedLeft (20.0f), Justification::centredLeft);
         }
     }
@@ -372,16 +372,16 @@ void PitchGraph::paint (juce::Graphics& g)
     if (! anyVoiced)
     {
         g.setColour (palette::text);
-        g.setFont (uiFont (14.0f, true));
+        g.setFont (uiFont (16.0f, true));
         g.drawText ("Sing, or play a vocal", plot.withTrimmedBottom (20.0f), Justification::centred);
         g.setColour (palette::textDim);
-        g.setFont (uiFont (12.5f));
+        g.setFont (uiFont (14.0f));
         g.drawText ("Its pitch and the tuned pitch will draw here.", plot.withTrimmedTop (24.0f), Justification::centred);
     }
 
     // Legend at the top left, clear of the out-of-range arrow on the right, on a backing so curves
     // near the top row pass behind it rather than through the text.
-    auto legend = Rectangle<float> (plot.getX() + 10.0f, bounds.getY() + 8.0f, 146.0f, 22.0f);
+    auto legend = Rectangle<float> (plot.getX() + 10.0f, bounds.getY() + 8.0f, 164.0f, 24.0f);
     g.setColour (palette::panel);
     g.fillRoundedRectangle (legend, 3.0f);
     g.setColour (palette::line);
@@ -405,7 +405,7 @@ void PitchGraph::paint (juce::Graphics& g)
         }
 
         g.setColour (palette::textDim);
-        g.setFont (uiFont (12.0f));
+        g.setFont (uiFont (14.0f));
         g.drawText (label, item.withTrimmedLeft (6.0f), Justification::centredLeft);
     };
 

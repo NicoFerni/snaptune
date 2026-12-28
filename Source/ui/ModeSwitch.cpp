@@ -18,7 +18,7 @@ void ModeSwitch::Segment::paintButton (juce::Graphics& g, bool highlighted, bool
     // The selected mode reads brighter and carries the one gold line that marks a selection, as wide as its label.
     const auto bounds = getLocalBounds().toFloat();
     const bool on = getToggleState();
-    const auto font = uiFont (13.0f, true);
+    const auto font = uiFont (14.5f, true);
 
     if (hasKeyboardFocus (false))
         drawFocusRing (g, bounds.reduced (1.0f), 4.0f);
