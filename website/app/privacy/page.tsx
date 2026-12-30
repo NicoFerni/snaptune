@@ -17,7 +17,7 @@ export default function Privacy() {
   return (
     <PolicyPage
       title="Privacy"
-      updated="10 November 2026"
+      updated="28 December 2026"
       lead={
         <p>
           SnapTune never sends anything about your audio, your projects or your settings. It does send a short anonymous note once per DAW session,
@@ -89,7 +89,7 @@ export default function Privacy() {
           heading: "Where it's kept, and for how long",
           body: (
             <p>
-              The site runs on Vercel and the data is stored with Upstash, both in the United States. The usage log keeps the latest 20,000 sessions and
+              The site runs on Vercel and the data is stored with Upstash, both in the United States. The usage log keeps the latest 60,000 sessions and
               drops older ones; feedback keeps the latest 2,000 messages. Mail to support@getsnaptune.com goes through Zoho. Nothing is sold or shared
               with anyone else.
             </p>
