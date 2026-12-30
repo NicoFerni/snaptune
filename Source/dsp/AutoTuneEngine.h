@@ -1,5 +1,6 @@
 #pragma once
 
+#include "OutputGuard.h"
 #include "PitchDetector.h"
 #include "Scales.h"
 #include "VibratoTracker.h"
@@ -125,6 +126,8 @@ public:
         int64_t earlyReads = 0;     // Studio grains that read a correction not computed yet
         double earlyLead = 0.0;     // furthest such read past the newest computed entry, in samples
         int64_t splices = 0, driftBacks = 0, weakSplices = 0; // weak: the cycles correlate under 0.8
+        int64_t outputFaults = 0;   // samples the output guard silenced as faults
+        float loudestGain = 0.0f;   // loudest output over the recent input peak (above the guard's quiet ceiling)
         double spliceScoreSum = 0.0, lastSpliceScore = 0.0;
 
         struct Splice
@@ -308,6 +311,7 @@ private:
     double formantStretch = 1.0;
     std::vector<float> windowTable;
     juce::SmoothedValue<float> mixSmoothed;
+    OutputGuard outputGuard;
 
     // Live mode: delay-line read tap with pitch-synchronous splices.
     double liveMinDelay = 8.0;

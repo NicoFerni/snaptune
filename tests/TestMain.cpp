@@ -413,6 +413,11 @@ AutoTuneEngine::Diagnostics lastDiagnostics;
 /** NaN or Inf samples in everything runEngine has produced: one is a burst of noise in a DAW. */
 int64_t nonFiniteSamples = 0;
 
+/** Samples the output guard silenced, and the closest the output came to its limit, in everything
+    runEngine has produced. */
+int64_t outputFaults = 0;
+float loudestGain = 0.0f;
+
 /** Runs the engine over a mono signal and returns the output aligned to the input (latency removed). */
 std::vector<float> runEngine (const std::vector<float>& in, double sampleRate, const EngineSettings& settings,
                               const std::function<void (AutoTuneEngine&)>& setup = {}, int blockSize = 256,
@@ -449,6 +454,8 @@ std::vector<float> runEngine (const std::vector<float>& in, double sampleRate, c
         *secondsTaken = std::chrono::duration<double> (std::chrono::steady_clock::now() - started).count();
 
     lastDiagnostics = engine.diagnostics;
+    outputFaults += engine.diagnostics.outputFaults;
+    loudestGain = std::max (loudestGain, engine.diagnostics.loudestGain);
     nonFiniteSamples += std::count_if (buffer.begin(), buffer.end(), [] (float x) { return ! std::isfinite (x); });
     return { buffer.begin() + latency, buffer.end() };
 }
@@ -2914,6 +2921,116 @@ void testTypingValues()
 
 // A NaN or Inf from upstream (a plugin that blew up, a host's bad block) used to stay in the
 // detector's filters for good: tuning stopped until the plugin was prepared again.
+// A guard that cut a good take would be worse than none. Runs what makes the output loudest over the
+// input (sparse clicks, noise, hits, a buzz; wide shifts and formants), then checks every run so far.
+void testOutputGuardLeavesSoundAlone()
+{
+    const double sampleRate = 48000.0;
+    const size_t length = 96000;
+    std::vector<std::vector<float>> inputs { std::vector<float> (length), std::vector<float> (length), std::vector<float> (length), std::vector<float> (length) };
+    Gaussian<double> noise (0.0, 1.0);
+    std::mt19937 rng (7);
+
+    for (size_t i = 0; i < length; ++i)
+    {
+        const double sinceHit = (double) (i % 24000) / sampleRate;
+        inputs[0][i] = i % 4800 == 0 ? 1.0f : 0.0f;
+        inputs[1][i] = (float) juce::jlimit (-1.0, 1.0, 0.3 * noise (rng));
+        inputs[2][i] = (float) (std::exp (-30.0 * sinceHit) * std::sin (300.0 * (1.0 - std::exp (-20.0 * sinceHit)) / 20.0 * 6.0));
+        inputs[3][i] = i % 218 < 109 ? 1.0f : -1.0f; // 220 Hz square
+    }
+
+    inputs.push_back (renderVoice (sampleRate, 2.0, melodyPitch (offKeyMelody)));
+
+    for (const auto& input : inputs)
+        for (auto mode : { LatencyMode::studio, LatencyMode::live })
+            for (float formant : { -5.0f, 0.0f, 5.0f })
+                for (int note : { -1, 36, 84 })
+                {
+                    auto settings = hardTune();
+                    settings.mode = mode;
+                    settings.formantSemitones = formant;
+                    settings.midiTargets = note >= 0;
+                    runEngine (input, sampleRate, settings, [note] (AutoTuneEngine& engine)
+                    {
+                        if (note >= 0)
+                            engine.noteOn (note);
+                    });
+                }
+
+    check (outputFaults == 0, "Output guard leaves good audio alone",
+           juce::String (outputFaults) + " samples silenced; loudest output " + juce::String (juce::Decibels::gainToDecibels (loudestGain), 1)
+               + " dB over the input, limit " + juce::String (juce::Decibels::gainToDecibels (OutputGuard::maxGain), 1) + " dB");
+}
+
+void testOutputGuard()
+{
+    const double sampleRate = 48000.0;
+    const float quietVoice = 0.01f; // -40 dBFS, the case where a full-scale blast hurts most
+
+    for (const float fault : { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(), 1.0f, -1.7e22f })
+    {
+        OutputGuard guard;
+        guard.prepare (sampleRate);
+        float loudest = 0.0f, steepest = 0.0f, previous = 0.0f;
+        bool untouchedBefore = true, untouchedAfter = true, finite = true;
+
+        for (int i = 0; i < 48000; ++i)
+        {
+            const float voice = quietVoice * (float) std::sin (0.03 * i);
+            const bool broken = i >= 12000 && i < 24000 && i % 7 == 0;
+            float out[2] = { voice, broken ? fault : voice }; // one channel is enough to silence both
+            guard.trackInput (std::abs (voice));
+            guard.apply (out, 2);
+
+            finite = finite && std::isfinite (out[0]) && std::isfinite (out[1]);
+            loudest = std::max ({ loudest, std::abs (out[0]), std::abs (out[1]) });
+            untouchedBefore = untouchedBefore && (i >= 12000 || (juce::exactlyEqual (out[0], voice) && juce::exactlyEqual (out[1], voice)));
+            untouchedAfter = untouchedAfter && (i < 24000 + 4800 || (juce::exactlyEqual (out[0], voice) && juce::exactlyEqual (out[1], voice)));
+
+            if (i > 24000)
+                steepest = std::max (steepest, std::abs (out[0] - previous));
+
+            previous = out[0];
+        }
+
+        check (finite && loudest <= quietVoice && untouchedBefore && untouchedAfter && steepest < 0.05f * quietVoice,
+               "Output guard silences a fault (" + juce::String (fault) + ")",
+               "loudest output " + juce::String (juce::Decibels::gainToDecibels (loudest), 1) + " dBFS, sound before "
+                   + (untouchedBefore ? "untouched" : "CHANGED") + ", back within 100 ms: " + (untouchedAfter ? "yes" : "NO"));
+    }
+
+    // The same guard inside the engine: a level no real signal reaches comes in and must not come out.
+    for (auto mode : { LatencyMode::studio, LatencyMode::live })
+    {
+        auto input = renderVoice (sampleRate, 5.7, melodyPitch (offKeyMelody));
+
+        for (size_t i = 48000; i < 72000; ++i)
+            input[i] *= 1000.0f;
+
+        auto settings = hardTune();
+        settings.mode = mode;
+        AutoTuneEngine engine;
+        engine.setSettings (settings);
+        engine.prepare (sampleRate, 1);
+        float* channel = input.data();
+        engine.process (&channel, 1, 0, (int) input.size());
+
+        float loudest = 0.0f, later = 0.0f;
+
+        for (size_t i = 0; i < input.size(); ++i)
+        {
+            loudest = std::max (loudest, std::abs (input[i]));
+            later = i > 96000 ? std::max (later, std::abs (input[i])) : later;
+        }
+
+        check (engine.diagnostics.outputFaults > 0 && loudest <= OutputGuard::maxLevel && later > 0.1f,
+               juce::String ("Output guard in the engine (") + (mode == LatencyMode::live ? "Live" : "Studio") + ")",
+               "+60 dB burst comes out at " + juce::String (juce::Decibels::gainToDecibels (loudest), 1) + " dBFS at most, voice back after it: "
+                   + (later > 0.1f ? "yes" : "NO"));
+    }
+}
+
 void testBadInputSamples()
 {
     const double sampleRate = 48000.0;
@@ -3760,6 +3877,8 @@ int main (int argc, char* argv[])
     testCompareButton();
     testTypingValues();
     testProcessorStereoAndState();
+    testOutputGuardLeavesSoundAlone();
+    testOutputGuard();
     testBadInputSamples();
     testBadParameterValues();
 
