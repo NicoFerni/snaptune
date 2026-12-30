@@ -210,6 +210,7 @@ void AutoTuneEngine::prepare (double newSampleRate, int newMaxChannels)
     hpCoeff = (float) std::exp (-juce::MathConstants<double>::twoPi * 50.0 / sampleRate);
     lpCoeff = (float) std::exp (-juce::MathConstants<double>::twoPi * 1500.0 / sampleRate);
 
+    outputGuard.prepare (sampleRate);
     mixSmoothed.reset (sampleRate, 0.03);
     mixSmoothed.setCurrentAndTargetValue (settings.mix);
     vibratoTracker.prepare (hopSize / sampleRate);
@@ -288,6 +289,7 @@ void AutoTuneEngine::reset()
     longPeak = 0.0f;
     quietRun = 0;
     switchFadePosition = switchFadeLength;
+    outputGuard.reset();
 }
 
 void AutoTuneEngine::switchMode (LatencyMode mode)
@@ -400,6 +402,7 @@ void AutoTuneEngine::process (float* const* channels, int numChannels, int start
     {
         const auto slot = (size_t) (writePos & ringMask);
         float mono = 0.0f;
+        float inputLevel = 0.0f;
 
         for (int c = 0; c < activeChannels; ++c)
         {
@@ -410,9 +413,11 @@ void AutoTuneEngine::process (float* const* channels, int numChannels, int start
             x = std::isfinite (x) ? juce::jlimit (-maxInputLevel, maxInputLevel, x) : 0.0f;
             inputRing[(size_t) c][slot] = x;
             mono += x;
+            inputLevel = std::max (inputLevel, std::abs (x));
         }
 
         mono *= monoScale;
+        outputGuard.trackInput (inputLevel);
 
         const float highPassed = hpCoeff * (hpLastOut + mono - hpLastIn);
         hpLastIn = mono;
@@ -441,11 +446,23 @@ void AutoTuneEngine::process (float* const* channels, int numChannels, int start
         if (switchFadePosition < switchFadeLength)
             gain = (float) ++switchFadePosition / (float) switchFadeLength;
 
+        float out[2] = { 0.0f, 0.0f };
+
         for (int c = 0; c < activeChannels; ++c)
         {
             const float dry = dryIndex >= 0 ? inputRing[(size_t) c][(size_t) (dryIndex & ringMask)] : 0.0f;
-            channels[c][i] = gain * (dry + mix * (wet[c] - dry));
+            out[c] = gain * (dry + mix * (wet[c] - dry));
         }
+
+#if SNAPTUNE_DIAGNOSTICS
+        diagnostics.loudestGain = std::max (diagnostics.loudestGain, outputGuard.gainOf (out, activeChannels));
+        diagnostics.outputFaults += outputGuard.apply (out, activeChannels) ? 0 : 1;
+#else
+        outputGuard.apply (out, activeChannels);
+#endif
+
+        for (int c = 0; c < activeChannels; ++c)
+            channels[c][i] = out[c];
     }
 }
 
